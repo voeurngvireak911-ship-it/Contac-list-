@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertCircle,
+  ArrowLeftRight,
   Calendar,
   Check,
   DollarSign,
@@ -39,6 +40,25 @@ interface SalesDashboardProps {
 }
 
 type DateFilter = 'all' | 'month' | 'today';
+type PriceCurrency = 'USD' | 'KHR';
+
+const KHR_RATE_STORAGE_KEY = 'fieldbook_khr_rate';
+const DEFAULT_KHR_RATE = 4100;
+
+function getInitialExchangeRate(): number {
+  try {
+    const raw = localStorage.getItem(KHR_RATE_STORAGE_KEY);
+    if (raw) {
+      const parsed = Number(raw);
+      if (Number.isFinite(parsed) && parsed >= 100 && parsed <= 100000) {
+        return parsed;
+      }
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return DEFAULT_KHR_RATE;
+}
 
 function getTodayIso(): string {
   const now = new Date();
@@ -55,6 +75,10 @@ function formatUsd(amount: number): string {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(amount);
+}
+
+function formatKhr(usd: number, rate: number): string {
+  return `${Math.round(usd * rate).toLocaleString('en-US')} ៛`;
 }
 
 export function SalesDashboard({
@@ -77,6 +101,11 @@ export function SalesDashboard({
   const [productName, setProductName] = useState('');
   const [quantity, setQuantity] = useState<string>('1');
   const [unitPrice, setUnitPrice] = useState<string>('0');
+  const [priceCurrency, setPriceCurrency] = useState<PriceCurrency>('USD');
+  const [exchangeRate, setExchangeRate] = useState<number>(getInitialExchangeRate);
+  const [exchangeRateInput, setExchangeRateInput] = useState<string>(() =>
+    String(getInitialExchangeRate())
+  );
   const [customerName, setCustomerName] = useState('');
   const [location, setLocation] = useState('');
   const [category, setCategory] = useState<string>(t.form.presetCategories[0]);
@@ -117,11 +146,41 @@ export function SalesDashboard({
     return Array.from(new Set([...t.form.presetItems, ...fromContacts, ...fromSales])).slice(0, 14);
   }, [t.form.presetItems, contacts, sales]);
 
-  const computedPreviewTotal = useMemo(() => {
+  const computedPreview = useMemo(() => {
     const q = Math.max(0, Number(quantity) || 0);
-    const p = Math.max(0, Number(unitPrice) || 0);
-    return q * p;
-  }, [quantity, unitPrice]);
+    const rawPrice = Math.max(0, Number(unitPrice) || 0);
+    const unitUsd = priceCurrency === 'KHR' ? rawPrice / exchangeRate : rawPrice;
+    const usdTotal = q * unitUsd;
+    const khrTotal = Math.round(usdTotal * exchangeRate);
+    return { unitUsd, usdTotal, khrTotal };
+  }, [quantity, unitPrice, priceCurrency, exchangeRate]);
+
+  const handleExchangeRateChange = (val: string) => {
+    setExchangeRateInput(val);
+    const parsed = Number(val);
+    if (Number.isFinite(parsed) && parsed >= 100 && parsed <= 100000) {
+      setExchangeRate(parsed);
+      try {
+        localStorage.setItem(KHR_RATE_STORAGE_KEY, String(parsed));
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  };
+
+  const handleSwitchCurrency = (nextCurrency: PriceCurrency) => {
+    if (nextCurrency === priceCurrency) return;
+    const current = Number(unitPrice);
+    if (Number.isFinite(current) && current > 0) {
+      if (nextCurrency === 'KHR') {
+        setUnitPrice(String(Math.round(current * exchangeRate)));
+      } else {
+        setUnitPrice((current / exchangeRate).toFixed(2));
+      }
+    }
+    setPriceCurrency(nextCurrency);
+    if (errors.unitPrice) setErrors((p) => ({ ...p, unitPrice: undefined }));
+  };
 
   const resetForm = () => {
     setEditingSale(null);
@@ -157,7 +216,11 @@ export function SalesDashboard({
     setSelectedContactId('');
     setProductName(sale.productName);
     setQuantity(String(sale.quantity));
-    setUnitPrice(String(sale.unitPrice));
+    setUnitPrice(
+      priceCurrency === 'KHR'
+        ? String(Math.round(sale.unitPrice * exchangeRate))
+        : String(sale.unitPrice)
+    );
     setCustomerName(sale.customerName);
     setLocation(sale.location);
     setCategory(sale.category);
@@ -170,10 +233,16 @@ export function SalesDashboard({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const rawUnitPrice = Number(unitPrice);
+    const convertedUnitPrice =
+      priceCurrency === 'KHR' && Number.isFinite(rawUnitPrice)
+        ? Math.round((rawUnitPrice / exchangeRate) * 100) / 100
+        : rawUnitPrice;
+
     const rawInput: SaleInput = {
       productName,
       quantity: Number(quantity),
-      unitPrice: Number(unitPrice),
+      unitPrice: convertedUnitPrice,
       customerName,
       location,
       category,
@@ -290,6 +359,9 @@ export function SalesDashboard({
             <p className="text-2xl font-semibold text-slate-900 font-mono tabular-nums mt-0.5">
               {formatUsd(kpis.totalRevenue)}
             </p>
+            <p className="text-xs font-medium text-blue-600 font-mono tabular-nums">
+              ≈ {formatKhr(kpis.totalRevenue, exchangeRate)}
+            </p>
           </div>
           <div className="h-9 w-px bg-slate-200 hidden sm:block" aria-hidden="true" />
           <div>
@@ -310,6 +382,9 @@ export function SalesDashboard({
             <p className="text-xs font-medium text-slate-500">{t.sales.kpiAverage}</p>
             <p className="text-2xl font-semibold text-slate-900 font-mono tabular-nums mt-0.5">
               {formatUsd(kpis.avgOrder)}
+            </p>
+            <p className="text-xs font-medium text-blue-600 font-mono tabular-nums">
+              ≈ {formatKhr(kpis.avgOrder, exchangeRate)}
             </p>
           </div>
         </div>
@@ -383,7 +458,7 @@ export function SalesDashboard({
 
       {/* Circle % Donut Chart Breakdown */}
       {!loading && filteredSales.length > 0 && (
-        <SalesDonutChart sales={filteredSales} t={t} />
+        <SalesDonutChart sales={filteredSales} t={t} exchangeRate={exchangeRate} />
       )}
 
       {/* Main 2-Column Split: Record Sale Form + Tables */}
@@ -537,23 +612,69 @@ export function SalesDashboard({
               </div>
 
               <div>
-                <label
-                  htmlFor="sale-unit-price"
-                  className="block text-sm font-medium text-slate-700 mb-1.5"
-                >
-                  {t.sales.unitPriceLabel} <span className="text-red-600" aria-hidden="true">*</span>
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <label
+                    htmlFor="sale-unit-price"
+                    className="block text-sm font-medium text-slate-700"
+                  >
+                    {priceCurrency === 'KHR' ? t.sales.unitPriceLabelKhr : t.sales.unitPriceLabel}{' '}
+                    <span className="text-red-600" aria-hidden="true">*</span>
+                  </label>
+                  <div
+                    role="group"
+                    aria-label={t.sales.exchangeRateLabel}
+                    className="inline-flex items-center p-0.5 bg-slate-100 rounded-md border border-slate-200"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleSwitchCurrency('USD')}
+                      aria-pressed={priceCurrency === 'USD'}
+                      className={`px-2 py-0.5 text-[11px] font-semibold rounded transition-colors whitespace-nowrap ${
+                        priceCurrency === 'USD'
+                          ? 'bg-white text-slate-900 shadow-xs'
+                          : 'text-slate-500 hover:text-slate-900'
+                      }`}
+                    >
+                      $
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSwitchCurrency('KHR')}
+                      aria-pressed={priceCurrency === 'KHR'}
+                      className={`px-2 py-0.5 text-[11px] font-semibold rounded transition-colors whitespace-nowrap ${
+                        priceCurrency === 'KHR'
+                          ? 'bg-blue-700 text-white shadow-xs'
+                          : 'text-slate-500 hover:text-slate-900'
+                      }`}
+                    >
+                      ៛
+                    </button>
+                  </div>
+                </div>
                 <div className="relative">
-                  <DollarSign
-                    className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                    aria-hidden="true"
-                  />
+                  {priceCurrency === 'USD' ? (
+                    <DollarSign
+                      className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <span
+                      className="text-sm font-semibold text-blue-700 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                      aria-hidden="true"
+                    >
+                      ៛
+                    </span>
+                  )}
                   <input
                     id="sale-unit-price"
                     type="number"
                     min={0}
-                    max={SALE_LIMITS.PRICE_MAX}
-                    step="0.01"
+                    max={
+                      priceCurrency === 'KHR'
+                        ? SALE_LIMITS.PRICE_MAX * exchangeRate
+                        : SALE_LIMITS.PRICE_MAX
+                    }
+                    step={priceCurrency === 'KHR' ? '100' : '0.01'}
                     value={unitPrice}
                     onChange={(e) => {
                       setUnitPrice(e.target.value);
@@ -566,6 +687,11 @@ export function SalesDashboard({
                     }`}
                   />
                 </div>
+                <p className="mt-1 text-[11px] font-mono tabular-nums text-blue-600">
+                  {priceCurrency === 'USD'
+                    ? `≈ ${formatKhr(computedPreview.unitUsd, exchangeRate)}`
+                    : `≈ ${formatUsd(computedPreview.unitUsd)}`}
+                </p>
                 {errors.unitPrice && (
                   <p id="sale-unit-price-error" role="alert" className="mt-1 text-xs text-red-700">
                     {errors.unitPrice}
@@ -574,14 +700,50 @@ export function SalesDashboard({
               </div>
             </div>
 
-            {/* Live Computed Total */}
-            <div className="px-4 py-3 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-600">
-                {t.sales.computedTotalLabel}
-              </span>
-              <span className="text-base font-semibold font-mono tabular-nums text-slate-900">
-                {formatUsd(computedPreviewTotal)}
-              </span>
+            {/* Exchange Rate & Live Computed Total ($ + ៛) */}
+            <div className="bg-slate-50 border border-slate-200 rounded-lg divide-y divide-slate-200">
+              <div className="px-4 py-2.5 flex items-center justify-between gap-3">
+                <label
+                  htmlFor="sale-exchange-rate"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 whitespace-nowrap"
+                >
+                  <ArrowLeftRight className="w-3.5 h-3.5 text-blue-700" aria-hidden="true" />
+                  <span>{t.sales.exchangeRateLabel}</span>
+                </label>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    id="sale-exchange-rate"
+                    type="number"
+                    min={100}
+                    max={100000}
+                    step={50}
+                    value={exchangeRateInput}
+                    onChange={(e) => handleExchangeRateChange(e.target.value)}
+                    onBlur={() => {
+                      const parsed = Number(exchangeRateInput);
+                      if (!Number.isFinite(parsed) || parsed < 100 || parsed > 100000) {
+                        setExchangeRateInput(String(exchangeRate));
+                      }
+                    }}
+                    className="w-24 h-7 px-2 text-right text-xs font-mono tabular-nums text-slate-900 bg-white border border-slate-300 rounded-md focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700"
+                  />
+                  <span className="text-xs font-semibold text-slate-600">៛</span>
+                </div>
+              </div>
+
+              <div className="px-4 py-3 flex items-center justify-between gap-3">
+                <span className="text-xs font-medium text-slate-600">
+                  {t.sales.computedTotalLabel}
+                </span>
+                <div className="text-right">
+                  <div className="text-base font-semibold font-mono tabular-nums text-slate-900">
+                    {formatUsd(computedPreview.usdTotal)}
+                  </div>
+                  <div className="text-xs font-medium font-mono tabular-nums text-blue-600">
+                    ≈ {computedPreview.khrTotal.toLocaleString('en-US')} ៛
+                  </div>
+                </div>
+              </div>
             </div>
 
             {/* Location Select */}
@@ -895,8 +1057,13 @@ export function SalesDashboard({
                                 </span>
                               </div>
                             </td>
-                            <td className="py-3 pl-4 pr-5 text-right font-mono tabular-nums font-semibold text-slate-900">
-                              {formatUsd(item.revenue)}
+                            <td className="py-3 pl-4 pr-5 text-right font-mono tabular-nums">
+                              <div className="font-semibold text-slate-900">
+                                {formatUsd(item.revenue)}
+                              </div>
+                              <div className="text-[11px] text-slate-500">
+                                ≈ {formatKhr(item.revenue, exchangeRate)}
+                              </div>
                             </td>
                           </tr>
                         );
@@ -969,10 +1136,18 @@ export function SalesDashboard({
                               {sale.quantity}
                             </td>
                             <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-600">
-                              {formatUsd(sale.unitPrice)}
+                              <div>{formatUsd(sale.unitPrice)}</div>
+                              <div className="text-[11px] text-slate-400">
+                                ≈ {formatKhr(sale.unitPrice, exchangeRate)}
+                              </div>
                             </td>
-                            <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-slate-900">
-                              {formatUsd(sale.totalAmount)}
+                            <td className="py-3 px-4 text-right font-mono tabular-nums">
+                              <div className="font-semibold text-slate-900">
+                                {formatUsd(sale.totalAmount)}
+                              </div>
+                              <div className="text-[11px] text-slate-500">
+                                ≈ {formatKhr(sale.totalAmount, exchangeRate)}
+                              </div>
                             </td>
                             <td className="py-3 pl-4 pr-5 text-right whitespace-nowrap">
                               {isConfirming ? (

@@ -8,6 +8,7 @@ export type DonutDimension = 'category' | 'location' | 'customer' | 'products';
 interface SalesDonutChartProps {
   sales: SaleRecord[];
   t: Translations;
+  exchangeRate?: number;
 }
 
 const SLICE_COLORS = [
@@ -21,7 +22,7 @@ const SLICE_COLORS = [
   '#6366F1', // Indigo
 ] as const;
 
-const KHR_PER_USD = 4100;
+const DEFAULT_KHR_PER_USD = 4100;
 
 function formatUsd(amount: number): string {
   return new Intl.NumberFormat('en-US', {
@@ -32,12 +33,16 @@ function formatUsd(amount: number): string {
   }).format(amount);
 }
 
-function formatKhr(usd: number): string {
-  const khr = Math.round(usd * KHR_PER_USD);
+function formatKhr(usd: number, rate: number): string {
+  const khr = Math.round(usd * rate);
   return `${khr.toLocaleString('en-US')} ៛`;
 }
 
-export function SalesDonutChart({ sales, t }: SalesDonutChartProps) {
+export function SalesDonutChart({
+  sales,
+  t,
+  exchangeRate = DEFAULT_KHR_PER_USD,
+}: SalesDonutChartProps) {
   const [dimension, setDimension] = useState<DonutDimension>('category');
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
@@ -253,7 +258,7 @@ export function SalesDonutChart({ sales, t }: SalesDonutChartProps) {
                 {formatUsd(activeSlice ? activeSlice.revenue : grouped.totalRevenue)}
               </span>
               <span className="text-xs font-medium font-mono tabular-nums text-blue-600 mt-0.5">
-                ≈ {formatKhr(activeSlice ? activeSlice.revenue : grouped.totalRevenue)}
+                ≈ {formatKhr(activeSlice ? activeSlice.revenue : grouped.totalRevenue, exchangeRate)}
               </span>
               <span className="text-[11px] text-slate-400 mt-1 font-mono tabular-nums">
                 {activeSlice
@@ -331,7 +336,7 @@ export function SalesDonutChart({ sales, t }: SalesDonutChartProps) {
                     {t.sales.unitsWord} · {seg.orders} {t.sales.ordersWord}
                   </span>
                   <span className="font-mono tabular-nums text-slate-400">
-                    ≈ {formatKhr(seg.revenue)}
+                    ≈ {formatKhr(seg.revenue, exchangeRate)}
                   </span>
                 </div>
               </div>

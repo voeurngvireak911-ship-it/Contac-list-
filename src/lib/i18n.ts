@@ -160,6 +160,10 @@ export interface Translations {
     productPlaceholder: string;
     quantityLabel: string;
     unitPriceLabel: string;
+    unitPriceLabelKhr: string;
+    currencyUsd: string;
+    currencyKhr: string;
+    exchangeRateLabel: string;
     computedTotalLabel: string;
     customerLabel: string;
     customerPlaceholder: string;
@@ -447,6 +451,10 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       productPlaceholder: 'e.g. Coffee Beans 1kg',
       quantityLabel: 'Quantity',
       unitPriceLabel: 'Unit Price ($)',
+      unitPriceLabelKhr: 'Unit Price (៛)',
+      currencyUsd: '$ USD',
+      currencyKhr: '៛ KHR',
+      exchangeRateLabel: 'Exchange Rate ($1 =)',
       computedTotalLabel: 'Total Sale Amount',
       customerLabel: 'Customer Name',
       customerPlaceholder: 'Optional buyer name',
@@ -743,6 +751,10 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       productPlaceholder: 'ឧ. គ្រាប់កាហ្វេ ១គីឡូ',
       quantityLabel: 'បរិមាណ',
       unitPriceLabel: 'តម្លៃឯកតា ($)',
+      unitPriceLabelKhr: 'តម្លៃឯកតា (៛)',
+      currencyUsd: '$ ដុល្លារ',
+      currencyKhr: '៛ រៀល',
+      exchangeRateLabel: 'អត្រាប្តូរប្រាក់ ($1 =)',
       computedTotalLabel: 'ទឹកប្រាក់លក់សរុប',
       customerLabel: 'ឈ្មោះអតិថិជន',
       customerPlaceholder: 'ឈ្មោះអ្នកទិញ (ជាជម្រើស)',
