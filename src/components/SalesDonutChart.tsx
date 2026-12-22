@@ -146,24 +146,24 @@ export function SalesDonutChart({
   return (
     <section
       aria-label={t.sales.donutTitle}
-      className="bg-white border border-slate-200 rounded-2xl overflow-hidden"
+      className="bg-white border border-slate-200 dark:bg-slate-900 dark:border-slate-800 rounded-2xl overflow-hidden"
     >
       {/* Card Header */}
-      <div className="px-4 sm:px-6 py-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex items-start sm:items-center gap-3.5 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-blue-700 text-white flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-blue-700 dark:bg-blue-600 text-white flex items-center justify-center shrink-0">
             <PieChart className="w-5 h-5" aria-hidden="true" />
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base sm:text-lg font-semibold text-slate-900 tracking-tight">
+              <h2 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-white tracking-tight">
                 {t.sales.donutTitle}
               </h2>
-              <span className="inline-flex items-center px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-blue-700 bg-blue-50 border border-blue-200 rounded-full whitespace-nowrap shrink-0">
+              <span className="inline-flex items-center px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-blue-700 bg-blue-50 border border-blue-200 dark:text-blue-300 dark:bg-blue-950/60 dark:border-blue-800 rounded-full whitespace-nowrap shrink-0">
                 {t.sales.donutBadge}
               </span>
             </div>
-            <p className="text-xs text-slate-500 mt-0.5">{t.sales.donutSubtitle}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t.sales.donutSubtitle}</p>
           </div>
         </div>
 
@@ -171,7 +171,7 @@ export function SalesDonutChart({
         <div
           role="tablist"
           aria-label={t.sales.donutTitle}
-          className="grid grid-cols-2 sm:inline-flex sm:flex-wrap items-center gap-1 p-1 bg-slate-50 border border-slate-200 rounded-xl w-full lg:w-auto"
+          className="grid grid-cols-2 sm:inline-flex sm:flex-wrap items-center gap-1 p-1 bg-slate-50 border border-slate-200 dark:bg-slate-800 dark:border-slate-700 rounded-xl w-full lg:w-auto"
         >
           {tabs.map(({ key, label, Icon }) => {
             const isSelected = dimension === key;
@@ -187,8 +187,8 @@ export function SalesDonutChart({
                 }}
                 className={`inline-flex items-center justify-center sm:justify-start gap-1.5 px-2.5 sm:px-3 py-2 sm:py-1.5 text-xs font-medium rounded-lg transition-colors truncate sm:whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
                   isSelected
-                    ? 'bg-white text-blue-700 border border-slate-200/80 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900 border border-transparent'
+                    ? 'bg-white text-blue-700 border border-slate-200/80 shadow-xs dark:bg-slate-700 dark:text-blue-300 dark:border-slate-600'
+                    : 'text-slate-600 hover:text-slate-900 border border-transparent dark:text-slate-300 dark:hover:text-white'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -218,7 +218,7 @@ export function SalesDonutChart({
                 cy={center}
                 r={radius}
                 fill="none"
-                stroke="#F1F5F9"
+                className="stroke-slate-100 dark:stroke-slate-800"
                 strokeWidth={strokeWidth}
               />
 
@@ -255,18 +255,18 @@ export function SalesDonutChart({
 
             {/* Center Readout */}
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-8">
-              <span className="text-[11px] font-medium text-slate-500 max-w-[140px] truncate">
+              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 max-w-[140px] truncate">
                 {activeSlice
                   ? `${t.sales.itemPrefix[dimension]} ${activeSlice.label}`
                   : t.sales.donutTotalLabel}
               </span>
-              <span className="text-lg sm:text-xl font-bold font-mono tabular-nums text-slate-900 mt-0.5 leading-tight">
+              <span className="text-lg sm:text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-0.5 leading-tight">
                 {formatPrimary(activeSlice ? activeSlice.revenue : grouped.totalRevenue)}
               </span>
-              <span className="text-xs font-medium font-mono tabular-nums text-blue-600 mt-0.5">
+              <span className="text-xs font-medium font-mono tabular-nums text-blue-600 dark:text-blue-400 mt-0.5">
                 ≈ {formatSecondary(activeSlice ? activeSlice.revenue : grouped.totalRevenue)}
               </span>
-              <span className="text-[11px] text-slate-400 mt-1 font-mono tabular-nums">
+              <span className="text-[11px] text-slate-400 dark:text-slate-500 mt-1 font-mono tabular-nums">
                 {activeSlice
                   ? `${activeSlice.pct.toFixed(1)}% · ${activeSlice.units} ${t.sales.unitsWord}`
                   : t.sales.distinctCount(grouped.slices.length, t.sales.dimLabels[dimension])}
@@ -274,7 +274,7 @@ export function SalesDonutChart({
             </div>
           </div>
 
-          <p className="text-xs text-slate-400 mt-4 text-center">{t.sales.donutHoverHint}</p>
+          <p className="text-xs text-slate-400 dark:text-slate-500 mt-4 text-center">{t.sales.donutHoverHint}</p>
         </div>
 
         {/* Right: Ranked Percentage Breakdown Cards */}
@@ -291,8 +291,8 @@ export function SalesDonutChart({
                 }
                 className={`rounded-xl border px-3.5 sm:px-4 py-3 sm:py-3.5 transition-all cursor-pointer ${
                   isActive
-                    ? 'border-blue-300 bg-blue-50/30'
-                    : 'border-slate-200 bg-white hover:border-slate-300'
+                    ? 'border-blue-300 bg-blue-50/30 dark:border-blue-700 dark:bg-blue-950/40'
+                    : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-800/60 dark:hover:border-slate-700'
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -302,8 +302,8 @@ export function SalesDonutChart({
                       style={{ backgroundColor: seg.color }}
                       aria-hidden="true"
                     />
-                    <span className="text-sm font-semibold text-slate-900 truncate">
-                      <span className="font-medium text-slate-500 mr-1.5">
+                    <span className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                      <span className="font-medium text-slate-500 dark:text-slate-400 mr-1.5">
                         {t.sales.itemPrefix[dimension]}
                       </span>
                       {seg.label}
@@ -311,7 +311,7 @@ export function SalesDonutChart({
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-sm font-bold font-mono tabular-nums text-slate-900">
+                    <span className="text-sm font-bold font-mono tabular-nums text-slate-900 dark:text-white">
                       {formatPrimary(seg.revenue)}
                     </span>
                     <span
@@ -324,7 +324,7 @@ export function SalesDonutChart({
                 </div>
 
                 {/* Progress Bar */}
-                <div className="mt-2.5 h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+                <div className="mt-2.5 h-2 w-full bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
                   <div
                     className="h-full rounded-full transition-all duration-300"
                     style={{
@@ -335,13 +335,13 @@ export function SalesDonutChart({
                 </div>
 
                 {/* Bottom Metadata Row */}
-                <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
+                <div className="mt-2 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
                   <span className="font-mono tabular-nums">
                     {t.sales.qtyLabel}:{' '}
-                    <strong className="font-semibold text-slate-800">{seg.units}</strong>{' '}
+                    <strong className="font-semibold text-slate-800 dark:text-slate-200">{seg.units}</strong>{' '}
                     {t.sales.unitsWord} · {seg.orders} {t.sales.ordersWord}
                   </span>
-                  <span className="font-mono tabular-nums text-slate-400">
+                  <span className="font-mono tabular-nums text-slate-400 dark:text-slate-500">
                     ≈ {formatSecondary(seg.revenue)}
                   </span>
                 </div>

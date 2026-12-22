@@ -441,41 +441,41 @@ export function SalesDashboard({
       {/* KPI Summary Strip */}
       <section
         aria-label="Sales key metrics"
-        className="bg-white border border-slate-200 rounded-xl px-4 sm:px-6 py-4 sm:py-5 flex flex-col lg:flex-row lg:items-center justify-between gap-5 lg:gap-6"
+        className="bg-white border border-slate-200 dark:bg-slate-900 dark:border-slate-800 rounded-xl px-4 sm:px-6 py-4 sm:py-5 flex flex-col lg:flex-row lg:items-center justify-between gap-5 lg:gap-6"
       >
         <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-start sm:items-center gap-4 sm:gap-8 flex-1">
           <div>
-            <p className="text-xs font-medium text-slate-500">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
               {t.sales.kpiRevenue} ({displayCurrency === 'KHR' ? '៛' : '$'})
             </p>
-            <p className="text-xl sm:text-2xl font-semibold text-slate-900 font-mono tabular-nums mt-0.5">
+            <p className="text-xl sm:text-2xl font-semibold text-slate-900 dark:text-white font-mono tabular-nums mt-0.5">
               {formatPrimary(kpis.totalRevenue)}
             </p>
-            <p className="text-xs font-medium text-blue-600 font-mono tabular-nums">
+            <p className="text-xs font-medium text-blue-600 dark:text-blue-400 font-mono tabular-nums">
               ≈ {formatSecondary(kpis.totalRevenue)}
             </p>
           </div>
-          <div className="h-9 w-px bg-slate-200 hidden sm:block" aria-hidden="true" />
+          <div className="h-9 w-px bg-slate-200 dark:bg-slate-800 hidden sm:block" aria-hidden="true" />
           <div>
-            <p className="text-xs font-medium text-slate-500">{t.sales.kpiUnits}</p>
-            <p className="text-xl sm:text-2xl font-semibold text-slate-900 font-mono tabular-nums mt-0.5">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{t.sales.kpiUnits}</p>
+            <p className="text-xl sm:text-2xl font-semibold text-slate-900 dark:text-white font-mono tabular-nums mt-0.5">
               {kpis.totalUnits.toLocaleString()}
             </p>
           </div>
-          <div className="h-9 w-px bg-slate-200 hidden sm:block" aria-hidden="true" />
+          <div className="h-9 w-px bg-slate-200 dark:bg-slate-800 hidden sm:block" aria-hidden="true" />
           <div>
-            <p className="text-xs font-medium text-slate-500">{t.sales.kpiOrders}</p>
-            <p className="text-xl sm:text-2xl font-semibold text-slate-900 font-mono tabular-nums mt-0.5">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{t.sales.kpiOrders}</p>
+            <p className="text-xl sm:text-2xl font-semibold text-slate-900 dark:text-white font-mono tabular-nums mt-0.5">
               {kpis.orders.toLocaleString()}
             </p>
           </div>
-          <div className="h-9 w-px bg-slate-200 hidden sm:block" aria-hidden="true" />
+          <div className="h-9 w-px bg-slate-200 dark:bg-slate-800 hidden sm:block" aria-hidden="true" />
           <div>
-            <p className="text-xs font-medium text-slate-500">{t.sales.kpiAverage}</p>
-            <p className="text-xl sm:text-2xl font-semibold text-slate-900 font-mono tabular-nums mt-0.5">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{t.sales.kpiAverage}</p>
+            <p className="text-xl sm:text-2xl font-semibold text-slate-900 dark:text-white font-mono tabular-nums mt-0.5">
               {formatPrimary(kpis.avgOrder)}
             </p>
-            <p className="text-xs font-medium text-blue-600 font-mono tabular-nums">
+            <p className="text-xs font-medium text-blue-600 dark:text-blue-400 font-mono tabular-nums">
               ≈ {formatSecondary(kpis.avgOrder)}
             </p>
           </div>
@@ -485,7 +485,7 @@ export function SalesDashboard({
           <div
             role="group"
             aria-label={t.sales.displayCurrencyLabel}
-            className="grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-lg"
+            className="grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 bg-slate-100 border border-slate-200 dark:bg-slate-800 dark:border-slate-700 rounded-lg"
           >
             <button
               type="button"
@@ -493,8 +493,8 @@ export function SalesDashboard({
               aria-pressed={displayCurrency === 'KHR'}
               className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
                 displayCurrency === 'KHR'
-                  ? 'bg-blue-700 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-blue-700 text-white shadow-xs dark:bg-blue-600'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
               }`}
             >
               {t.sales.currencyKhr}
@@ -505,8 +505,8 @@ export function SalesDashboard({
               aria-pressed={displayCurrency === 'USD'}
               className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
                 displayCurrency === 'USD'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
               }`}
             >
               {t.sales.currencyUsd}
@@ -518,7 +518,7 @@ export function SalesDashboard({
               type="button"
               onClick={handleDownloadPdf}
               disabled={filteredSales.length === 0 || isExportingPdf}
-              className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 sm:py-2 text-sm font-medium text-white bg-slate-900 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+              className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 sm:py-2 text-sm font-medium text-white bg-slate-900 hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
             >
               <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{isExportingPdf ? t.sales.exportingPdf : t.sales.exportPdf}</span>
@@ -528,7 +528,7 @@ export function SalesDashboard({
               type="button"
               onClick={() => onExportSalesExcel(filteredSales, exchangeRate)}
               disabled={filteredSales.length === 0}
-              className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 sm:py-2 text-sm font-medium text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+              className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 sm:py-2 text-sm font-medium text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 dark:text-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:border-slate-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
             >
               <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{t.sales.exportExcel}</span>
@@ -538,8 +538,8 @@ export function SalesDashboard({
       </section>
 
       {/* Shared Filter Bar */}
-      <div className="bg-white border border-slate-200 rounded-xl px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 sm:gap-4">
-        <div className="grid grid-cols-3 sm:inline-flex items-center gap-1 p-1 bg-slate-100 rounded-lg w-full sm:w-auto">
+      <div className="bg-white border border-slate-200 dark:bg-slate-900 dark:border-slate-800 rounded-xl px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 sm:gap-4">
+        <div className="grid grid-cols-3 sm:inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg w-full sm:w-auto">
           {(
             [
               ['all', t.sales.filterAllTime],
@@ -553,8 +553,8 @@ export function SalesDashboard({
               onClick={() => setDateFilter(key)}
               className={`px-2 sm:px-3 py-1.5 text-xs font-medium rounded-md transition-colors text-center whitespace-nowrap shrink-0 ${
                 dateFilter === key
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
               }`}
             >
               {label}
@@ -567,7 +567,7 @@ export function SalesDashboard({
             value={locationFilter}
             onChange={(e) => setLocationFilter(e.target.value)}
             aria-label={t.sales.locationLabel}
-            className="w-full sm:w-auto h-9 px-2.5 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700"
+            className="w-full sm:w-auto h-9 px-2.5 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 dark:text-slate-200 dark:bg-slate-800 dark:border-slate-700 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700"
           >
             <option value="All">{t.sales.allLocations}</option>
             {distinctSaleLocations.map((loc) => (
@@ -581,7 +581,7 @@ export function SalesDashboard({
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
             aria-label={t.sales.categoryLabel}
-            className="w-full sm:w-auto h-9 px-2.5 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700"
+            className="w-full sm:w-auto h-9 px-2.5 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 dark:text-slate-200 dark:bg-slate-800 dark:border-slate-700 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700"
           >
             <option value="All">{t.sales.allCategories}</option>
             {distinctSaleCategories.map((cat) => (
@@ -608,23 +608,23 @@ export function SalesDashboard({
         {/* Left Column: Record Product Sale Form */}
         <section
           aria-labelledby="sale-form-heading"
-          className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-4 sm:p-6"
+          className="lg:col-span-4 bg-white border border-slate-200 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-4 sm:p-6"
         >
-          <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100">
+          <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
             <div>
               <h2
                 id="sale-form-heading"
-                className="text-lg font-semibold text-slate-900 tracking-tight"
+                className="text-lg font-semibold text-slate-900 dark:text-white tracking-tight"
               >
                 {editingSale ? t.sales.formTitleEdit : t.sales.formTitleNew}
               </h2>
-              <p className="text-sm text-slate-500 mt-1">{t.sales.formSubtitle}</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{t.sales.formSubtitle}</p>
             </div>
             {editingSale && (
               <button
                 type="button"
                 onClick={resetForm}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 dark:text-slate-200 dark:hover:text-white dark:bg-slate-800 dark:hover:bg-slate-700 rounded-lg transition-colors whitespace-nowrap shrink-0"
               >
                 <X className="w-3.5 h-3.5" aria-hidden="true" />
                 {t.form.cancel}
@@ -638,7 +638,7 @@ export function SalesDashboard({
               <div>
                 <label
                   htmlFor="sale-prefill-contact"
-                  className="block text-xs font-medium text-slate-600 mb-1.5"
+                  className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5"
                 >
                   {t.sales.prefillLabel}
                 </label>
@@ -646,7 +646,7 @@ export function SalesDashboard({
                   id="sale-prefill-contact"
                   value={selectedContactId}
                   onChange={(e) => handlePrefillContact(e.target.value)}
-                  className="w-full h-10 px-3 text-sm text-slate-900 bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700"
+                  className="w-full h-10 px-3 text-sm text-slate-900 bg-slate-50 border border-slate-200 focus:bg-white dark:text-slate-100 dark:bg-slate-800 dark:border-slate-700 dark:focus:bg-slate-800 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700"
                 >
                   <option value="">{t.sales.prefillPlaceholder}</option>
                   {contacts.map((c) => (
@@ -663,9 +663,9 @@ export function SalesDashboard({
             <div>
               <label
                 htmlFor="sale-product"
-                className="block text-sm font-medium text-slate-700 mb-1.5"
+                className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5"
               >
-                {t.sales.productLabel} <span className="text-red-600" aria-hidden="true">*</span>
+                {t.sales.productLabel} <span className="text-red-600 dark:text-red-400" aria-hidden="true">*</span>
               </label>
               <div className="relative">
                 <Package
@@ -684,8 +684,10 @@ export function SalesDashboard({
                   placeholder={t.sales.productPlaceholder}
                   aria-invalid={Boolean(errors.productName)}
                   aria-describedby={errors.productName ? 'sale-product-error' : undefined}
-                  className={`w-full h-11 pl-10 pr-3.5 text-sm text-slate-900 placeholder:text-slate-400 bg-white border rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
-                    errors.productName ? 'border-red-500' : 'border-slate-300 hover:border-slate-400'
+                  className={`w-full h-11 pl-10 pr-3.5 text-sm text-slate-900 placeholder:text-slate-400 bg-white dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 border rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
+                    errors.productName
+                      ? 'border-red-500'
+                      : 'border-slate-300 hover:border-slate-400 dark:border-slate-700 dark:hover:border-slate-600'
                   }`}
                 />
               </div>
@@ -703,8 +705,8 @@ export function SalesDashboard({
                       }}
                       className={`px-2.5 py-1 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 ${
                         productName.trim().toLowerCase() === prod.toLowerCase()
-                          ? 'bg-blue-700 text-white border-blue-700'
-                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                          ? 'bg-blue-700 text-white border-blue-700 dark:bg-blue-600 dark:border-blue-600'
+                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-700'
                       }`}
                     >
                       {prod}
@@ -713,7 +715,7 @@ export function SalesDashboard({
                 </div>
               )}
               {errors.productName && (
-                <p id="sale-product-error" role="alert" className="mt-1.5 flex items-center gap-1.5 text-xs text-red-700">
+                <p id="sale-product-error" role="alert" className="mt-1.5 flex items-center gap-1.5 text-xs text-red-700 dark:text-red-400">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>{errors.productName}</span>
                 </p>
@@ -725,9 +727,9 @@ export function SalesDashboard({
               <div>
                 <label
                   htmlFor="sale-quantity"
-                  className="block text-sm font-medium text-slate-700 mb-1.5"
+                  className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5"
                 >
-                  {t.sales.quantityLabel} <span className="text-red-600" aria-hidden="true">*</span>
+                  {t.sales.quantityLabel} <span className="text-red-600 dark:text-red-400" aria-hidden="true">*</span>
                 </label>
                 <input
                   id="sale-quantity"
@@ -742,12 +744,14 @@ export function SalesDashboard({
                   }}
                   aria-invalid={Boolean(errors.quantity)}
                   aria-describedby={errors.quantity ? 'sale-quantity-error' : undefined}
-                  className={`w-full h-11 px-3.5 text-sm font-mono tabular-nums text-slate-900 bg-white border rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
-                    errors.quantity ? 'border-red-500' : 'border-slate-300 hover:border-slate-400'
+                  className={`w-full h-11 px-3.5 text-sm font-mono tabular-nums text-slate-900 bg-white dark:bg-slate-800 dark:text-slate-100 border rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
+                    errors.quantity
+                      ? 'border-red-500'
+                      : 'border-slate-300 hover:border-slate-400 dark:border-slate-700 dark:hover:border-slate-600'
                   }`}
                 />
                 {errors.quantity && (
-                  <p id="sale-quantity-error" role="alert" className="mt-1 text-xs text-red-700">
+                  <p id="sale-quantity-error" role="alert" className="mt-1 text-xs text-red-700 dark:text-red-400">
                     {errors.quantity}
                   </p>
                 )}
@@ -757,15 +761,15 @@ export function SalesDashboard({
                 <div className="flex items-center justify-between gap-2 mb-1.5">
                   <label
                     htmlFor="sale-unit-price"
-                    className="block text-sm font-medium text-slate-700"
+                    className="block text-sm font-medium text-slate-700 dark:text-slate-200"
                   >
                     {priceCurrency === 'KHR' ? t.sales.unitPriceLabelKhr : t.sales.unitPriceLabel}{' '}
-                    <span className="text-red-600" aria-hidden="true">*</span>
+                    <span className="text-red-600 dark:text-red-400" aria-hidden="true">*</span>
                   </label>
                   <div
                     role="group"
                     aria-label={t.sales.exchangeRateLabel}
-                    className="inline-flex items-center p-0.5 bg-slate-100 rounded-md border border-slate-200"
+                    className="inline-flex items-center p-0.5 bg-slate-100 dark:bg-slate-800 rounded-md border border-slate-200 dark:border-slate-700"
                   >
                     <button
                       type="button"
@@ -773,8 +777,8 @@ export function SalesDashboard({
                       aria-pressed={priceCurrency === 'USD'}
                       className={`px-2 py-0.5 text-[11px] font-semibold rounded transition-colors whitespace-nowrap ${
                         priceCurrency === 'USD'
-                          ? 'bg-white text-slate-900 shadow-xs'
-                          : 'text-slate-500 hover:text-slate-900'
+                          ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white'
+                          : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
                       }`}
                     >
                       $
@@ -785,8 +789,8 @@ export function SalesDashboard({
                       aria-pressed={priceCurrency === 'KHR'}
                       className={`px-2 py-0.5 text-[11px] font-semibold rounded transition-colors whitespace-nowrap ${
                         priceCurrency === 'KHR'
-                          ? 'bg-blue-700 text-white shadow-xs'
-                          : 'text-slate-500 hover:text-slate-900'
+                          ? 'bg-blue-700 text-white shadow-xs dark:bg-blue-600'
+                          : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
                       }`}
                     >
                       ៛
@@ -801,7 +805,7 @@ export function SalesDashboard({
                     />
                   ) : (
                     <span
-                      className="text-sm font-semibold text-blue-700 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                      className="text-sm font-semibold text-blue-700 dark:text-blue-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
                       aria-hidden="true"
                     >
                       ៛
@@ -824,18 +828,20 @@ export function SalesDashboard({
                     }}
                     aria-invalid={Boolean(errors.unitPrice)}
                     aria-describedby={errors.unitPrice ? 'sale-unit-price-error' : undefined}
-                    className={`w-full h-11 pl-9 pr-3 text-sm font-mono tabular-nums text-slate-900 bg-white border rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
-                      errors.unitPrice ? 'border-red-500' : 'border-slate-300 hover:border-slate-400'
+                    className={`w-full h-11 pl-9 pr-3 text-sm font-mono tabular-nums text-slate-900 bg-white dark:bg-slate-800 dark:text-slate-100 border rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
+                      errors.unitPrice
+                        ? 'border-red-500'
+                        : 'border-slate-300 hover:border-slate-400 dark:border-slate-700 dark:hover:border-slate-600'
                     }`}
                   />
                 </div>
-                <p className="mt-1 text-[11px] font-mono tabular-nums text-blue-600">
+                <p className="mt-1 text-[11px] font-mono tabular-nums text-blue-600 dark:text-blue-400">
                   {priceCurrency === 'USD'
                     ? `≈ ${formatKhr(computedPreview.unitUsd, exchangeRate)}`
                     : `≈ ${formatUsd(computedPreview.unitUsd)}`}
                 </p>
                 {errors.unitPrice && (
-                  <p id="sale-unit-price-error" role="alert" className="mt-1 text-xs text-red-700">
+                  <p id="sale-unit-price-error" role="alert" className="mt-1 text-xs text-red-700 dark:text-red-400">
                     {errors.unitPrice}
                   </p>
                 )}
@@ -843,13 +849,13 @@ export function SalesDashboard({
             </div>
 
             {/* Exchange Rate & Live Computed Total ($ + ៛) */}
-            <div className="bg-slate-50 border border-slate-200 rounded-lg divide-y divide-slate-200">
+            <div className="bg-slate-50 border border-slate-200 dark:bg-slate-800/70 dark:border-slate-700 rounded-lg divide-y divide-slate-200 dark:divide-slate-700">
               <div className="px-4 py-2.5 flex items-center justify-between gap-3">
                 <label
                   htmlFor="sale-exchange-rate"
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap"
                 >
-                  <ArrowLeftRight className="w-3.5 h-3.5 text-blue-700" aria-hidden="true" />
+                  <ArrowLeftRight className="w-3.5 h-3.5 text-blue-700 dark:text-blue-400" aria-hidden="true" />
                   <span>{t.sales.exchangeRateLabel}</span>
                 </label>
                 <div className="flex items-center gap-1.5">
@@ -867,23 +873,23 @@ export function SalesDashboard({
                         setExchangeRateInput(String(exchangeRate));
                       }
                     }}
-                    className="w-24 h-7 px-2 text-right text-xs font-mono tabular-nums text-slate-900 bg-white border border-slate-300 rounded-md focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700"
+                    className="w-24 h-7 px-2 text-right text-xs font-mono tabular-nums text-slate-900 bg-white border border-slate-300 dark:text-slate-100 dark:bg-slate-900 dark:border-slate-600 rounded-md focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700"
                   />
-                  <span className="text-xs font-semibold text-slate-600">៛</span>
+                  <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">៛</span>
                 </div>
               </div>
 
               <div className="px-4 py-3 flex items-center justify-between gap-3">
-                <span className="text-xs font-medium text-slate-600">
+                <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
                   {t.sales.computedTotalLabel}
                 </span>
                 <div className="text-right">
-                  <div className="text-base font-semibold font-mono tabular-nums text-slate-900">
+                  <div className="text-base font-semibold font-mono tabular-nums text-slate-900 dark:text-white">
                     {displayCurrency === 'KHR'
                       ? `${computedPreview.khrTotal.toLocaleString('en-US')} ៛`
                       : formatUsd(computedPreview.usdTotal)}
                   </div>
-                  <div className="text-xs font-medium font-mono tabular-nums text-blue-600">
+                  <div className="text-xs font-medium font-mono tabular-nums text-blue-600 dark:text-blue-400">
                     ≈{' '}
                     {displayCurrency === 'KHR'
                       ? formatUsd(computedPreview.usdTotal)
@@ -897,9 +903,9 @@ export function SalesDashboard({
             <div>
               <label
                 htmlFor="sale-location"
-                className="block text-sm font-medium text-slate-700 mb-1.5"
+                className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5"
               >
-                {t.sales.locationLabel} <span className="text-red-600" aria-hidden="true">*</span>
+                {t.sales.locationLabel} <span className="text-red-600 dark:text-red-400" aria-hidden="true">*</span>
               </label>
               <div className="relative">
                 <MapPin
@@ -915,8 +921,10 @@ export function SalesDashboard({
                   }}
                   aria-invalid={Boolean(errors.location)}
                   aria-describedby={errors.location ? 'sale-location-error' : undefined}
-                  className={`w-full h-11 pl-10 pr-3.5 text-sm text-slate-900 bg-white border rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
-                    errors.location ? 'border-red-500' : 'border-slate-300 hover:border-slate-400'
+                  className={`w-full h-11 pl-10 pr-3.5 text-sm text-slate-900 bg-white dark:bg-slate-800 dark:text-slate-100 border rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
+                    errors.location
+                      ? 'border-red-500'
+                      : 'border-slate-300 hover:border-slate-400 dark:border-slate-700 dark:hover:border-slate-600'
                   }`}
                 >
                   <option value="">{t.form.locationSelectPlaceholder}</option>
@@ -928,7 +936,7 @@ export function SalesDashboard({
                 </select>
               </div>
               {errors.location && (
-                <p id="sale-location-error" role="alert" className="mt-1.5 flex items-center gap-1.5 text-xs text-red-700">
+                <p id="sale-location-error" role="alert" className="mt-1.5 flex items-center gap-1.5 text-xs text-red-700 dark:text-red-400">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>{errors.location}</span>
                 </p>
@@ -939,9 +947,9 @@ export function SalesDashboard({
             <div>
               <label
                 htmlFor="sale-category"
-                className="block text-sm font-medium text-slate-700 mb-1.5"
+                className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5"
               >
-                {t.sales.categoryLabel} <span className="text-red-600" aria-hidden="true">*</span>
+                {t.sales.categoryLabel} <span className="text-red-600 dark:text-red-400" aria-hidden="true">*</span>
               </label>
               <div className="relative">
                 <Tag
@@ -959,8 +967,10 @@ export function SalesDashboard({
                   }}
                   aria-invalid={Boolean(errors.category)}
                   aria-describedby={errors.category ? 'sale-category-error' : undefined}
-                  className={`w-full h-11 pl-10 pr-3.5 text-sm text-slate-900 bg-white border rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
-                    errors.category ? 'border-red-500' : 'border-slate-300 hover:border-slate-400'
+                  className={`w-full h-11 pl-10 pr-3.5 text-sm text-slate-900 bg-white dark:bg-slate-800 dark:text-slate-100 border rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
+                    errors.category
+                      ? 'border-red-500'
+                      : 'border-slate-300 hover:border-slate-400 dark:border-slate-700 dark:hover:border-slate-600'
                   }`}
                 />
               </div>
@@ -975,8 +985,8 @@ export function SalesDashboard({
                     }}
                     className={`px-2.5 py-1 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 ${
                       category.trim().toLowerCase() === cat.toLowerCase()
-                        ? 'bg-blue-700 text-white border-blue-700'
-                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                        ? 'bg-blue-700 text-white border-blue-700 dark:bg-blue-600 dark:border-blue-600'
+                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-700'
                     }`}
                   >
                     {cat}
@@ -984,7 +994,7 @@ export function SalesDashboard({
                 ))}
               </div>
               {errors.category && (
-                <p id="sale-category-error" role="alert" className="mt-1.5 flex items-center gap-1.5 text-xs text-red-700">
+                <p id="sale-category-error" role="alert" className="mt-1.5 flex items-center gap-1.5 text-xs text-red-700 dark:text-red-400">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>{errors.category}</span>
                 </p>
@@ -996,7 +1006,7 @@ export function SalesDashboard({
               <div>
                 <label
                   htmlFor="sale-customer"
-                  className="block text-sm font-medium text-slate-700 mb-1.5"
+                  className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5"
                 >
                   {t.sales.customerLabel}
                 </label>
@@ -1012,7 +1022,7 @@ export function SalesDashboard({
                     maxLength={SALE_LIMITS.CUSTOMER_MAX}
                     onChange={(e) => setCustomerName(e.target.value)}
                     placeholder={t.sales.customerPlaceholder}
-                    className="w-full h-11 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 hover:border-slate-400 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700"
+                    className="w-full h-11 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 hover:border-slate-400 dark:text-slate-100 dark:placeholder:text-slate-500 dark:bg-slate-800 dark:border-slate-700 dark:hover:border-slate-600 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700"
                   />
                 </div>
               </div>
@@ -1020,9 +1030,9 @@ export function SalesDashboard({
               <div>
                 <label
                   htmlFor="sale-date"
-                  className="block text-sm font-medium text-slate-700 mb-1.5"
+                  className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5"
                 >
-                  {t.sales.dateLabel} <span className="text-red-600" aria-hidden="true">*</span>
+                  {t.sales.dateLabel} <span className="text-red-600 dark:text-red-400" aria-hidden="true">*</span>
                 </label>
                 <div className="relative">
                   <Calendar
@@ -1039,13 +1049,15 @@ export function SalesDashboard({
                     }}
                     aria-invalid={Boolean(errors.saleDate)}
                     aria-describedby={errors.saleDate ? 'sale-date-error' : undefined}
-                    className={`w-full h-11 pl-9 pr-3 text-sm font-mono tabular-nums text-slate-900 bg-white border rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
-                      errors.saleDate ? 'border-red-500' : 'border-slate-300 hover:border-slate-400'
+                    className={`w-full h-11 pl-9 pr-3 text-sm font-mono tabular-nums text-slate-900 bg-white dark:bg-slate-800 dark:text-slate-100 border rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
+                      errors.saleDate
+                        ? 'border-red-500'
+                        : 'border-slate-300 hover:border-slate-400 dark:border-slate-700 dark:hover:border-slate-600'
                     }`}
                   />
                 </div>
                 {errors.saleDate && (
-                  <p id="sale-date-error" role="alert" className="mt-1 text-xs text-red-700">
+                  <p id="sale-date-error" role="alert" className="mt-1 text-xs text-red-700 dark:text-red-400">
                     {errors.saleDate}
                   </p>
                 )}
@@ -1056,10 +1068,10 @@ export function SalesDashboard({
             <div>
               <label
                 htmlFor="sale-notes"
-                className="block text-sm font-medium text-slate-700 mb-1.5"
+                className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5"
               >
                 {t.sales.notesLabel}{' '}
-                <span className="text-slate-400 font-normal">{t.form.optionalTag}</span>
+                <span className="text-slate-400 dark:text-slate-500 font-normal">{t.form.optionalTag}</span>
               </label>
               <input
                 id="sale-notes"
@@ -1068,14 +1080,14 @@ export function SalesDashboard({
                 maxLength={SALE_LIMITS.NOTES_MAX}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder={t.sales.notesPlaceholder}
-                className="w-full h-11 px-3.5 text-sm text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 hover:border-slate-400 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700"
+                className="w-full h-11 px-3.5 text-sm text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 hover:border-slate-400 dark:text-slate-100 dark:placeholder:text-slate-500 dark:bg-slate-800 dark:border-slate-700 dark:hover:border-slate-600 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700"
               />
             </div>
 
             {submitError && (
               <div
                 role="alert"
-                className="p-3 bg-red-50 border border-red-200 rounded-lg flex items-start gap-2 text-xs text-red-800"
+                className="p-3 bg-red-50 border border-red-200 dark:bg-red-950/60 dark:border-red-900 rounded-lg flex items-start gap-2 text-xs text-red-800 dark:text-red-300"
               >
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                 <span>{submitError}</span>
@@ -1085,7 +1097,7 @@ export function SalesDashboard({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full h-11 px-4 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg transition-colors inline-flex items-center justify-center whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+              className="w-full h-11 px-4 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500 disabled:opacity-60 rounded-lg transition-colors inline-flex items-center justify-center whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
             >
               {isSubmitting
                 ? editingSale
@@ -1099,7 +1111,7 @@ export function SalesDashboard({
             {savedMode && (
               <p
                 role="status"
-                className="flex items-center justify-center gap-1.5 text-xs font-medium text-emerald-700"
+                className="flex items-center justify-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400"
               >
                 <Check className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{savedMode === 'edit' ? t.sales.updatedMessage : t.sales.savedMessage}</span>
@@ -1111,24 +1123,24 @@ export function SalesDashboard({
         {/* Right Column: Analytics & Transactions */}
         <div className="lg:col-span-8 space-y-6">
           {loading ? (
-            <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+            <div className="bg-white border border-slate-200 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-6 space-y-4">
               {[1, 2, 3].map((row) => (
-                <div key={row} className="h-8 bg-slate-100 rounded animate-pulse" />
+                <div key={row} className="h-8 bg-slate-100 dark:bg-slate-800 rounded animate-pulse" />
               ))}
             </div>
           ) : sales.length === 0 ? (
-            <div className="bg-white border border-slate-200 rounded-xl px-6 py-16 text-center">
-              <h3 className="text-base font-semibold text-slate-900">{t.sales.emptyTitle}</h3>
-              <p className="text-sm text-slate-500 mt-1.5 max-w-md mx-auto leading-relaxed">
+            <div className="bg-white border border-slate-200 dark:bg-slate-900 dark:border-slate-800 rounded-xl px-6 py-16 text-center">
+              <h3 className="text-base font-semibold text-slate-900 dark:text-white">{t.sales.emptyTitle}</h3>
+              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1.5 max-w-md mx-auto leading-relaxed">
                 {t.sales.emptyDesc}
               </p>
             </div>
           ) : filteredSales.length === 0 ? (
-            <div className="bg-white border border-slate-200 rounded-xl px-6 py-14 text-center">
-              <h3 className="text-base font-semibold text-slate-900">
+            <div className="bg-white border border-slate-200 dark:bg-slate-900 dark:border-slate-800 rounded-xl px-6 py-14 text-center">
+              <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                 {t.sales.filteredEmptyTitle}
               </h3>
-              <p className="text-sm text-slate-500 mt-1.5">{t.sales.filteredEmptyDesc}</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1.5">{t.sales.filteredEmptyDesc}</p>
               <button
                 type="button"
                 onClick={() => {
@@ -1136,7 +1148,7 @@ export function SalesDashboard({
                   setLocationFilter('All');
                   setCategoryFilter('All');
                 }}
-                className="mt-4 inline-flex items-center px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
+                className="mt-4 inline-flex items-center px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 dark:text-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-lg transition-colors"
               >
                 {t.sales.clearFilters}
               </button>
@@ -1144,18 +1156,18 @@ export function SalesDashboard({
           ) : (
             <>
               {/* Top Sold Products Table / Mobile Cards */}
-              <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-                <div className="px-4 sm:px-5 py-4 border-b border-slate-200">
-                  <h3 className="text-base font-semibold text-slate-900">
+              <div className="bg-white border border-slate-200 dark:bg-slate-900 dark:border-slate-800 rounded-xl overflow-hidden">
+                <div className="px-4 sm:px-5 py-4 border-b border-slate-200 dark:border-slate-800">
+                  <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                     {t.sales.productBreakdownTitle}
                   </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     {t.sales.productBreakdownSubtitle}
                   </p>
                 </div>
 
                 {/* Mobile Product Cards */}
-                <div className="md:hidden divide-y divide-slate-200">
+                <div className="md:hidden divide-y divide-slate-200 dark:divide-slate-800">
                   {productBreakdown.map((item) => {
                     const sharePct =
                       kpis.totalRevenue > 0
@@ -1165,31 +1177,31 @@ export function SalesDashboard({
                       <div key={item.productName} className="p-4 space-y-2">
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
-                            <p className="text-sm font-semibold text-slate-900 truncate">
+                            <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
                               {item.productName}
                             </p>
-                            <p className="text-xs text-slate-500 font-mono tabular-nums mt-0.5">
+                            <p className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums mt-0.5">
                               {item.orders} {t.sales.ordersWord} · {item.units.toLocaleString()}{' '}
                               {t.sales.unitsWord}
                             </p>
                           </div>
                           <div className="text-right shrink-0 font-mono tabular-nums">
-                            <div className="text-sm font-semibold text-slate-900">
+                            <div className="text-sm font-semibold text-slate-900 dark:text-white">
                               {formatPrimary(item.revenue)}
                             </div>
-                            <div className="text-[11px] text-blue-600">
+                            <div className="text-[11px] text-blue-600 dark:text-blue-400">
                               ≈ {formatSecondary(item.revenue)}
                             </div>
                           </div>
                         </div>
                         <div className="flex items-center gap-2">
-                          <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
+                          <div className="flex-1 h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                             <div
-                              className="h-full bg-blue-700 rounded-full"
+                              className="h-full bg-blue-700 dark:bg-blue-500 rounded-full"
                               style={{ width: `${Math.max(4, Math.min(100, sharePct))}%` }}
                             />
                           </div>
-                          <span className="text-xs font-mono tabular-nums text-slate-600 w-10 text-right">
+                          <span className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-400 w-10 text-right">
                             {sharePct.toFixed(0)}%
                           </span>
                         </div>
@@ -1201,7 +1213,7 @@ export function SalesDashboard({
                 <div className="hidden md:block overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
+                      <tr className="border-b border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-800/60 text-xs font-medium text-slate-500 dark:text-slate-400">
                         <th scope="col" className="py-3 pl-5 pr-4">
                           {t.sales.colProduct}
                         </th>
@@ -1219,41 +1231,41 @@ export function SalesDashboard({
                         </th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 text-sm">
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
                       {productBreakdown.map((item) => {
                         const sharePct =
                           kpis.totalRevenue > 0
                             ? (item.revenue / kpis.totalRevenue) * 100
                             : (item.units / Math.max(kpis.totalUnits, 1)) * 100;
                         return (
-                          <tr key={item.productName} className="hover:bg-slate-50/80">
-                            <td className="py-3 pl-5 pr-4 font-medium text-slate-900">
+                          <tr key={item.productName} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50">
+                            <td className="py-3 pl-5 pr-4 font-medium text-slate-900 dark:text-white">
                               {item.productName}
                             </td>
-                            <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700">
+                            <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
                               {item.orders}
                             </td>
-                            <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-900 font-medium">
+                            <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-900 dark:text-white font-medium">
                               {item.units.toLocaleString()}
                             </td>
                             <td className="py-3 px-4">
                               <div className="flex items-center gap-2">
-                                <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
+                                <div className="flex-1 h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                                   <div
-                                    className="h-full bg-blue-700 rounded-full"
+                                    className="h-full bg-blue-700 dark:bg-blue-500 rounded-full"
                                     style={{ width: `${Math.max(4, Math.min(100, sharePct))}%` }}
                                   />
                                 </div>
-                                <span className="text-xs font-mono tabular-nums text-slate-600 w-11 text-right">
+                                <span className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-400 w-11 text-right">
                                   {sharePct.toFixed(0)}%
                                 </span>
                               </div>
                             </td>
                             <td className="py-3 pl-4 pr-5 text-right font-mono tabular-nums">
-                              <div className="font-semibold text-slate-900">
+                              <div className="font-semibold text-slate-900 dark:text-white">
                                 {formatPrimary(item.revenue)}
                               </div>
-                              <div className="text-[11px] text-slate-500">
+                              <div className="text-[11px] text-slate-500 dark:text-slate-400">
                                 ≈ {formatSecondary(item.revenue)}
                               </div>
                             </td>
@@ -1266,15 +1278,15 @@ export function SalesDashboard({
               </div>
 
               {/* Recent Sale Transactions Table / Mobile Cards */}
-              <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-                <div className="px-4 sm:px-5 py-4 border-b border-slate-200">
-                  <h3 className="text-base font-semibold text-slate-900">
+              <div className="bg-white border border-slate-200 dark:bg-slate-900 dark:border-slate-800 rounded-xl overflow-hidden">
+                <div className="px-4 sm:px-5 py-4 border-b border-slate-200 dark:border-slate-800">
+                  <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                     {t.sales.transactionsTitle}
                   </h3>
                 </div>
 
                 {/* Mobile Transaction Cards */}
-                <div className="md:hidden divide-y divide-slate-200">
+                <div className="md:hidden divide-y divide-slate-200 dark:divide-slate-800">
                   {filteredSales.map((sale) => {
                     const isConfirming = confirmDeleteId === sale.id;
                     const isDeleting = deletingId === sale.id;
@@ -1282,10 +1294,10 @@ export function SalesDashboard({
                       <div key={sale.id} className="p-4 space-y-2.5">
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
-                            <p className="text-sm font-semibold text-slate-900 truncate">
+                            <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
                               {sale.productName}
                             </p>
-                            <p className="text-xs text-slate-500 mt-0.5">
+                            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                               <span className="font-mono tabular-nums">{sale.saleDate}</span>
                               <span aria-hidden="true"> · </span>
                               <span>{sale.location}</span>
@@ -1299,17 +1311,17 @@ export function SalesDashboard({
                           </div>
 
                           <div className="text-right shrink-0 font-mono tabular-nums">
-                            <div className="text-sm font-semibold text-slate-900">
+                            <div className="text-sm font-semibold text-slate-900 dark:text-white">
                               {formatPrimary(sale.totalAmount)}
                             </div>
-                            <div className="text-[11px] text-blue-600">
+                            <div className="text-[11px] text-blue-600 dark:text-blue-400">
                               ≈ {formatSecondary(sale.totalAmount)}
                             </div>
                           </div>
                         </div>
 
                         <div className="flex items-center justify-between gap-3 pt-1">
-                          <span className="text-xs font-mono tabular-nums text-slate-600">
+                          <span className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-400">
                             {sale.quantity} × {formatPrimary(sale.unitPrice)} ({sale.category})
                           </span>
 
@@ -1327,7 +1339,7 @@ export function SalesDashboard({
                                 type="button"
                                 disabled={isDeleting}
                                 onClick={() => setConfirmDeleteId(null)}
-                                className="px-2.5 py-1 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-md"
+                                className="px-2.5 py-1 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 dark:text-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-md"
                               >
                                 {t.directory.cancelDelete}
                               </button>
@@ -1338,7 +1350,7 @@ export function SalesDashboard({
                                 type="button"
                                 onClick={() => handleStartEdit(sale)}
                                 aria-label={t.directory.editAria(sale.productName)}
-                                className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg"
+                                className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800 rounded-lg"
                               >
                                 <Pencil className="w-4 h-4" aria-hidden="true" />
                               </button>
@@ -1346,7 +1358,7 @@ export function SalesDashboard({
                                 type="button"
                                 onClick={() => setConfirmDeleteId(sale.id)}
                                 aria-label={t.directory.deleteAria(sale.productName)}
-                                className="p-2 text-slate-500 hover:text-red-700 hover:bg-red-50 rounded-lg"
+                                className="p-2 text-slate-500 hover:text-red-700 hover:bg-red-50 dark:text-slate-400 dark:hover:text-red-400 dark:hover:bg-red-950/60 rounded-lg"
                               >
                                 <Trash2 className="w-4 h-4" aria-hidden="true" />
                               </button>
@@ -1361,7 +1373,7 @@ export function SalesDashboard({
                 <div className="hidden md:block overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
+                      <tr className="border-b border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-800/60 text-xs font-medium text-slate-500 dark:text-slate-400">
                         <th scope="col" className="py-3 pl-5 pr-4">
                           {t.sales.colDate}
                         </th>
@@ -1388,42 +1400,42 @@ export function SalesDashboard({
                         </th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 text-sm">
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
                       {filteredSales.map((sale) => {
                         const isConfirming = confirmDeleteId === sale.id;
                         const isDeleting = deletingId === sale.id;
                         return (
-                          <tr key={sale.id} className="hover:bg-slate-50/80 align-middle">
-                            <td className="py-3 pl-5 pr-4 font-mono tabular-nums text-xs text-slate-600 whitespace-nowrap">
+                          <tr key={sale.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 align-middle">
+                            <td className="py-3 pl-5 pr-4 font-mono tabular-nums text-xs text-slate-600 dark:text-slate-400 whitespace-nowrap">
                               {sale.saleDate}
                             </td>
                             <td className="py-3 px-4">
-                              <div className="font-medium text-slate-900">{sale.productName}</div>
-                              <div className="text-xs text-slate-500">
+                              <div className="font-medium text-slate-900 dark:text-white">{sale.productName}</div>
+                              <div className="text-xs text-slate-500 dark:text-slate-400">
                                 {sale.category}
                                 {sale.notes ? ` · ${sale.notes}` : ''}
                               </div>
                             </td>
-                            <td className="py-3 px-4 text-slate-700">
-                              {sale.customerName || <span className="text-slate-400">—</span>}
+                            <td className="py-3 px-4 text-slate-700 dark:text-slate-300">
+                              {sale.customerName || <span className="text-slate-400 dark:text-slate-600">—</span>}
                             </td>
-                            <td className="py-3 px-4 text-slate-700 whitespace-nowrap">
+                            <td className="py-3 px-4 text-slate-700 dark:text-slate-300 whitespace-nowrap">
                               {sale.location}
                             </td>
-                            <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-800">
+                            <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
                               {sale.quantity}
                             </td>
-                            <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-600">
+                            <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-600 dark:text-slate-400">
                               <div>{formatPrimary(sale.unitPrice)}</div>
-                              <div className="text-[11px] text-slate-400">
+                              <div className="text-[11px] text-slate-400 dark:text-slate-500">
                                 ≈ {formatSecondary(sale.unitPrice)}
                               </div>
                             </td>
                             <td className="py-3 px-4 text-right font-mono tabular-nums">
-                              <div className="font-semibold text-slate-900">
+                              <div className="font-semibold text-slate-900 dark:text-white">
                                 {formatPrimary(sale.totalAmount)}
                               </div>
-                              <div className="text-[11px] text-slate-500">
+                              <div className="text-[11px] text-slate-500 dark:text-slate-400">
                                 ≈ {formatSecondary(sale.totalAmount)}
                               </div>
                             </td>
@@ -1442,7 +1454,7 @@ export function SalesDashboard({
                                     type="button"
                                     disabled={isDeleting}
                                     onClick={() => setConfirmDeleteId(null)}
-                                    className="px-2.5 py-1 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-md"
+                                    className="px-2.5 py-1 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 dark:text-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-md"
                                   >
                                     {t.directory.cancelDelete}
                                   </button>
@@ -1453,7 +1465,7 @@ export function SalesDashboard({
                                     type="button"
                                     onClick={() => handleStartEdit(sale)}
                                     aria-label={t.directory.editAria(sale.productName)}
-                                    className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors"
+                                    className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800 rounded-lg transition-colors"
                                   >
                                     <Pencil className="w-4 h-4" aria-hidden="true" />
                                   </button>
@@ -1461,7 +1473,7 @@ export function SalesDashboard({
                                     type="button"
                                     onClick={() => setConfirmDeleteId(sale.id)}
                                     aria-label={t.directory.deleteAria(sale.productName)}
-                                    className="p-1.5 text-slate-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors"
+                                    className="p-1.5 text-slate-500 hover:text-red-700 hover:bg-red-50 dark:text-slate-400 dark:hover:text-red-400 dark:hover:bg-red-950/60 rounded-lg transition-colors"
                                   >
                                     <Trash2 className="w-4 h-4" aria-hidden="true" />
                                   </button>

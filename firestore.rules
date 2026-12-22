@@ -38,6 +38,9 @@ service cloud.firestore {
           'category',
           'item',
           'notes',
+          'status',
+          'readyForFollowUp',
+          'lastContactedDate',
           'ownerId',
           'createdAt',
           'updatedAt'
@@ -50,6 +53,9 @@ service cloud.firestore {
           'category',
           'item',
           'notes',
+          'status',
+          'readyForFollowUp',
+          'lastContactedDate',
           'ownerId',
           'createdAt',
           'updatedAt'
@@ -72,6 +78,12 @@ service cloud.firestore {
         && data.item.size() <= 120
         && data.notes is string
         && data.notes.size() <= 300
+        && data.status is string
+        && data.status in ['new', 'follow_up', 'old_customer']
+        && data.readyForFollowUp is bool
+        && data.lastContactedDate is string
+        && data.lastContactedDate.size() == 10
+        && data.lastContactedDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && data.ownerId is string
         && isValidId(data.ownerId)
         && data.ownerId == request.auth.uid
@@ -220,6 +232,9 @@ service cloud.firestore {
           'category',
           'item',
           'notes',
+          'status',
+          'readyForFollowUp',
+          'lastContactedDate',
           'updatedAt'
         ]);
 

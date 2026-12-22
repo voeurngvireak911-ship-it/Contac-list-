@@ -1,5 +1,10 @@
 import { TRANSLATIONS, Translations } from './i18n';
 
+export type ContactStatus = 'new' | 'follow_up' | 'old_customer';
+
+export const FOLLOW_UP_YELLOW_DAYS = 5;
+export const FOLLOW_UP_ALERT_DAYS = 14;
+
 export interface ContactRecord {
   id: string;
   name: string;
@@ -9,6 +14,9 @@ export interface ContactRecord {
   category: string;
   item: string;
   notes: string;
+  status: ContactStatus;
+  readyForFollowUp: boolean;
+  lastContactedDate: string;
   ownerId: string;
   createdAtMs: number;
   updatedAtMs: number;
@@ -22,6 +30,9 @@ export interface ContactInput {
   category: string;
   item: string;
   notes: string;
+  status: ContactStatus;
+  readyForFollowUp: boolean;
+  lastContactedDate: string;
 }
 
 export interface ContactValidationErrors {
@@ -31,6 +42,7 @@ export interface ContactValidationErrors {
   category?: string;
   item?: string;
   notes?: string;
+  lastContactedDate?: string;
 }
 
 export interface SaleRecord {
@@ -112,6 +124,7 @@ export const CONTACT_LIMITS = {
   CATEGORY_MAX: 48,
   ITEM_MAX: 120,
   NOTES_MAX: 300,
+  DATE_PATTERN: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
 } as const;
 
 export const SALE_LIMITS = {
@@ -152,7 +165,58 @@ export const PRESET_ITEMS = [
   'Sugar',
 ] as const;
 
+export function normalizeContactStatus(value: unknown): ContactStatus {
+  if (value === 'follow_up' || value === 'old_customer' || value === 'new') {
+    return value;
+  }
+  return 'new';
+}
+
+export function msToIsoDate(ms: number): string {
+  const date = new Date(ms);
+  const yyyy = date.getFullYear();
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  const dd = String(date.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+export function getTodayIsoDate(): string {
+  return msToIsoDate(Date.now());
+}
+
+export function getDaysSinceDate(dateIso: string): number {
+  if (!CONTACT_LIMITS.DATE_PATTERN.test(dateIso)) return 0;
+  const [y, m, d] = dateIso.split('-').map(Number);
+  const target = new Date(y, m - 1, d);
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diffMs = today.getTime() - target.getTime();
+  return Math.max(0, Math.floor(diffMs / 86400000));
+}
+
+export function getEffectiveContactStatus(
+  contact: Pick<ContactRecord, 'status' | 'lastContactedDate'>
+): ContactStatus {
+  const baseStatus = normalizeContactStatus(contact.status);
+  if (baseStatus === 'old_customer') return 'old_customer';
+  if (baseStatus === 'follow_up') return 'follow_up';
+  if (getDaysSinceDate(contact.lastContactedDate) >= FOLLOW_UP_YELLOW_DAYS) {
+    return 'follow_up';
+  }
+  return 'new';
+}
+
+export function isContactReady(
+  contact: Pick<ContactRecord, 'readyForFollowUp' | 'lastContactedDate'>
+): boolean {
+  return (
+    Boolean(contact.readyForFollowUp) &&
+    getDaysSinceDate(contact.lastContactedDate) < FOLLOW_UP_YELLOW_DAYS
+  );
+}
+
 export function sanitizeContactInput(input: ContactInput): ContactInput {
+  const rawDate = (input.lastContactedDate || '').trim().slice(0, 10);
   return {
     name: input.name.trim().slice(0, CONTACT_LIMITS.NAME_MAX),
     phoneNumber: input.phoneNumber.trim().slice(0, CONTACT_LIMITS.PHONE_MAX),
@@ -161,6 +225,9 @@ export function sanitizeContactInput(input: ContactInput): ContactInput {
     category: input.category.trim().slice(0, CONTACT_LIMITS.CATEGORY_MAX),
     item: input.item.trim().slice(0, CONTACT_LIMITS.ITEM_MAX),
     notes: input.notes.trim().slice(0, CONTACT_LIMITS.NOTES_MAX),
+    status: normalizeContactStatus(input.status),
+    readyForFollowUp: Boolean(input.readyForFollowUp),
+    lastContactedDate: CONTACT_LIMITS.DATE_PATTERN.test(rawDate) ? rawDate : getTodayIsoDate(),
   };
 }
 
@@ -181,6 +248,7 @@ export function validateContactInput(
   messages: Translations['validation'] = TRANSLATIONS.en.validation
 ): ContactValidationErrors {
   const clean = sanitizeContactInput(input);
+  const rawDate = (input.lastContactedDate || '').trim();
   const errors: ContactValidationErrors = {};
 
   if (clean.name.length < CONTACT_LIMITS.NAME_MIN) {
@@ -213,6 +281,10 @@ export function validateContactInput(
 
   if (clean.notes.length > CONTACT_LIMITS.NOTES_MAX) {
     errors.notes = messages.notesMax(CONTACT_LIMITS.NOTES_MAX);
+  }
+
+  if (!CONTACT_LIMITS.DATE_PATTERN.test(rawDate)) {
+    errors.lastContactedDate = messages.dateInvalid;
   }
 
   return errors;

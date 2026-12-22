@@ -11,6 +11,9 @@ export interface Translations {
     newContact: string;
     signIn: string;
     signingIn: string;
+    alertsAria: (count: number) => string;
+    toggleDarkMode: string;
+    toggleLightMode: string;
   };
   auth: {
     initializing: string;
@@ -56,6 +59,13 @@ export interface Translations {
     notesLabel: string;
     optionalTag: string;
     notesPlaceholder: string;
+    statusLabel: string;
+    statusNew: string;
+    statusFollowUp: string;
+    statusOldCustomer: string;
+    getReadyLabel: string;
+    lastContactedLabel: string;
+    lastContactedHint: string;
     saveButton: string;
     savingButton: string;
     updateButton: string;
@@ -78,6 +88,7 @@ export interface Translations {
     categoryMax: (max: number) => string;
     itemMax: (max: number) => string;
     notesMax: (max: number) => string;
+    dateInvalid: string;
   };
   saleValidation: {
     productRequired: string;
@@ -128,7 +139,30 @@ export interface Translations {
     colLocation: string;
     colCategory: string;
     colItem: string;
+    colStatus: string;
+    colGetReady: string;
     colActions: string;
+    statusFilterLabel: string;
+    statusFilterGroupAria: string;
+    filterStatusAll: string;
+    filterNew: string;
+    filterFollowUp: string;
+    filterOldCustomer: string;
+    filter14DaysAlert: string;
+    filterGetReady: string;
+    alert14DaysTitle: string;
+    alert14DaysDesc: (count: number) => string;
+    view14DaysAlert: string;
+    due5DaysBadge: (days: number) => string;
+    dueAlertBadge: (days: number) => string;
+    lastContactPrefix: string;
+    daysAgo: (days: number) => string;
+    todayWord: string;
+    markContactedButton: string;
+    getReadyCheckedLabel: string;
+    getReadyUncheckedLabel: string;
+    toggleGetReadyAria: (name: string) => string;
+    changeStatusAria: (name: string, statusLabel: string) => string;
     callTitle: string;
     callButton: string;
     telegramButton: string;
@@ -145,7 +179,7 @@ export interface Translations {
     deleteAria: (name: string) => string;
     deleteTitle: string;
     excelSheetName: string;
-    excelHeaders: [string, string, string, string, string, string];
+    excelHeaders: [string, string, string, string, string, string, string, string, string];
   };
   sales: {
     kpiRevenue: string;
@@ -304,6 +338,9 @@ export interface Translations {
     summaryCardTitle: string;
     summaryContactsLabel: string;
     summarySalesLabel: string;
+    themeLabel: string;
+    themeLight: string;
+    themeDark: string;
   };
 }
 
@@ -319,6 +356,12 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       newContact: 'New Contact',
       signIn: 'Sign In',
       signingIn: 'Signing in...',
+      alertsAria: (count) =>
+        count > 0
+          ? `${count} contacts need 14-day follow-up`
+          : 'No 14-day follow-up alerts',
+      toggleDarkMode: 'Switch to dark mode',
+      toggleLightMode: 'Switch to light mode',
     },
     auth: {
       initializing: 'Initializing workspace...',
@@ -366,6 +409,13 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       notesLabel: 'Notes',
       optionalTag: '(optional)',
       notesPlaceholder: 'Gate code, office hours, or role',
+      statusLabel: 'Customer Status',
+      statusNew: 'New Contact',
+      statusFollowUp: 'Follow-Up',
+      statusOldCustomer: 'Old Customer',
+      getReadyLabel: 'Get Ready (Customer ready for follow-up)',
+      lastContactedLabel: 'Last Contact Date',
+      lastContactedHint: 'Turns yellow every 5 days until Get Ready, Call, or Telegram is clicked; 14-day alert triggers at 14 days.',
       saveButton: 'Save Contact',
       savingButton: 'Saving...',
       updateButton: 'Update Contact',
@@ -422,6 +472,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       categoryMax: (max) => `Category must be ${max} characters or fewer.`,
       itemMax: (max) => `Item must be ${max} characters or fewer.`,
       notesMax: (max) => `Notes must be ${max} characters or fewer.`,
+      dateInvalid: 'Choose a valid last contact date.',
     },
     saleValidation: {
       productRequired: 'Product name is required.',
@@ -474,7 +525,31 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       colLocation: 'Location',
       colCategory: 'Category',
       colItem: 'Item',
+      colStatus: 'Status',
+      colGetReady: 'Get Ready',
       colActions: 'Actions',
+      statusFilterLabel: 'Status & Alerts',
+      statusFilterGroupAria: 'Filter contacts by status, 14-day alert, or Get Ready',
+      filterStatusAll: 'All Statuses',
+      filterNew: 'New Contact',
+      filterFollowUp: 'Follow-Up',
+      filterOldCustomer: 'Old Customer',
+      filter14DaysAlert: '14-Day Alert',
+      filterGetReady: 'Get Ready',
+      alert14DaysTitle: '14-Day Contact Notification Alert',
+      alert14DaysDesc: (count) =>
+        `${count} ${count === 1 ? 'contact has' : 'contacts have'} reached 14+ days since last contact and need a follow-up.`,
+      view14DaysAlert: 'Show Due Contacts',
+      due5DaysBadge: (days) => `5d+ (${days}d)`,
+      dueAlertBadge: (days) => `14d+ Alert (${days}d)`,
+      lastContactPrefix: 'Last:',
+      daysAgo: (days) => `${days}d ago`,
+      todayWord: 'Today',
+      markContactedButton: 'Contacted Today',
+      getReadyCheckedLabel: 'Ready',
+      getReadyUncheckedLabel: 'Get Ready',
+      toggleGetReadyAria: (name) => `Toggle Get Ready follow-up check for ${name}`,
+      changeStatusAria: (name, statusLabel) => `Set ${name} status to ${statusLabel}`,
       callTitle: 'Call phone number',
       callButton: 'Call',
       telegramButton: 'Telegram',
@@ -491,7 +566,17 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       deleteAria: (name) => `Delete ${name}`,
       deleteTitle: 'Delete contact',
       excelSheetName: 'Contacts',
-      excelHeaders: ['Name', 'Phone Number', 'Location', 'Category', 'Item', 'Notes'],
+      excelHeaders: [
+        'Name',
+        'Phone Number',
+        'Location',
+        'Category',
+        'Item',
+        'Status',
+        'Get Ready',
+        'Last Contact Date',
+        'Notes',
+      ],
     },
     sales: {
       kpiRevenue: 'Total Product Sales',
@@ -651,6 +736,9 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       summaryCardTitle: 'Account Overview',
       summaryContactsLabel: 'Saved Contacts',
       summarySalesLabel: 'Recorded Sales',
+      themeLabel: 'Appearance',
+      themeLight: 'Light',
+      themeDark: 'Dark',
     },
   },
   km: {
@@ -664,6 +752,12 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       newContact: 'ទំនាក់ទំនងថ្មី',
       signIn: 'ចូលគណនី',
       signingIn: 'កំពុងចូល...',
+      alertsAria: (count) =>
+        count > 0
+          ? `មានទំនាក់ទំនង ${count} ដល់កំណត់ជូនដំណឹង ១៤ ថ្ងៃ`
+          : 'គ្មានការជូនដំណឹង ១៤ ថ្ងៃទេ',
+      toggleDarkMode: 'ប្តូរទៅផ្ទៃងងឹត',
+      toggleLightMode: 'ប្តូរទៅផ្ទៃភ្លឺ',
     },
     auth: {
       initializing: 'កំពុងដំណើរការប្រព័ន្ធ...',
@@ -711,6 +805,13 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       notesLabel: 'កំណត់ចំណាំ',
       optionalTag: '(ជាជម្រើស)',
       notesPlaceholder: 'លេខកូដទ្វារ ម៉ោងធ្វើការ ឬតួនាទី',
+      statusLabel: 'ស្ថានភាពអតិថិជន',
+      statusNew: 'ទំនាក់ទំនងថ្មី',
+      statusFollowUp: 'តាមដានបន្ត',
+      statusOldCustomer: 'អតិថិជនចាស់',
+      getReadyLabel: 'ត្រៀមរួចរាល់សម្រាប់តាមដាន (Get Ready)',
+      lastContactedLabel: 'ថ្ងៃទំនាក់ទំនងចុងក្រោយ',
+      lastContactedHint: 'ប្តូរជាចំណុចពណ៌លឿងរៀងរាល់ ៥ ថ្ងៃ ហើយត្រឡប់ជាបៃតងវិញពេលចុច Get Ready ហៅ ឬ Telegram និងជូនដំណឹងនៅ ១៤ ថ្ងៃ។',
       saveButton: 'រក្សាទុកទំនាក់ទំនង',
       savingButton: 'កំពុងរក្សាទុក...',
       updateButton: 'កែប្រែទំនាក់ទំនង',
@@ -767,6 +868,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       categoryMax: (max) => `ប្រភេទមិនត្រូវលើសពី ${max} តួអក្សរទេ។`,
       itemMax: (max) => `មុខទំនិញមិនត្រូវលើសពី ${max} តួអក្សរទេ។`,
       notesMax: (max) => `កំណត់ចំណាំមិនត្រូវលើសពី ${max} តួអក្សរទេ។`,
+      dateInvalid: 'សូមជ្រើសរើសកាលបរិច្ឆេទត្រឹមត្រូវ។',
     },
     saleValidation: {
       productRequired: 'សូមបញ្ចូលឈ្មោះផលិតផល។',
@@ -819,7 +921,31 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       colLocation: 'ទីតាំង',
       colCategory: 'ប្រភេទ',
       colItem: 'មុខទំនិញ',
+      colStatus: 'ស្ថានភាព',
+      colGetReady: 'ត្រៀមតាមដាន',
       colActions: 'សកម្មភាព',
+      statusFilterLabel: 'ស្ថានភាព & ការជូនដំណឹង',
+      statusFilterGroupAria: 'ត្រងទំនាក់ទំនងតាមស្ថានភាព ការជូនដំណឹង ១៤ ថ្ងៃ ឬត្រៀមរួចរាល់',
+      filterStatusAll: 'ស្ថានភាពទាំងអស់',
+      filterNew: 'ទំនាក់ទំនងថ្មី',
+      filterFollowUp: 'តាមដានបន្ត',
+      filterOldCustomer: 'អតិថិជនចាស់',
+      filter14DaysAlert: 'ជូនដំណឹង ១៤ ថ្ងៃ',
+      filterGetReady: 'ត្រៀមតាមដាន',
+      alert14DaysTitle: 'ការជូនដំណឹងទំនាក់ទំនងដល់ ១៤ ថ្ងៃ',
+      alert14DaysDesc: (count) =>
+        `មានទំនាក់ទំនងចំនួន ${count} ដែលដល់ ១៤ ថ្ងៃឬច្រើនជាងនេះហើយ ត្រូវការទាក់ទងតាមដានបន្ត។`,
+      view14DaysAlert: 'មើលទំនាក់ទំនងដល់ ១៤ ថ្ងៃ',
+      due5DaysBadge: (days) => `តាមដាន ${days} ថ្ងៃ`,
+      dueAlertBadge: (days) => `ជូនដំណឹង ${days} ថ្ងៃ`,
+      lastContactPrefix: 'ចុងក្រោយ៖',
+      daysAgo: (days) => `${days} ថ្ងៃមុន`,
+      todayWord: 'ថ្ងៃនេះ',
+      markContactedButton: 'បានទាក់ទងថ្ងៃនេះ',
+      getReadyCheckedLabel: 'រួចរាល់',
+      getReadyUncheckedLabel: 'ត្រៀម',
+      toggleGetReadyAria: (name) => `គូសធីកត្រៀមតាមដានសម្រាប់ ${name}`,
+      changeStatusAria: (name, statusLabel) => `ប្តូរស្ថានភាព ${name} ទៅជា ${statusLabel}`,
       callTitle: 'ហៅទូរស័ព្ទ',
       callButton: 'ហៅ',
       telegramButton: 'Telegram',
@@ -836,7 +962,17 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       deleteAria: (name) => `លុប ${name}`,
       deleteTitle: 'លុបទំនាក់ទំនង',
       excelSheetName: 'ទំនាក់ទំនង',
-      excelHeaders: ['ឈ្មោះ', 'លេខទូរស័ព្ទ', 'ទីតាំង', 'ប្រភេទ', 'មុខទំនិញ', 'កំណត់ចំណាំ'],
+      excelHeaders: [
+        'ឈ្មោះ',
+        'លេខទូរស័ព្ទ',
+        'ទីតាំង',
+        'ប្រភេទ',
+        'មុខទំនិញ',
+        'ស្ថានភាព',
+        'ត្រៀមរួចរាល់',
+        'ថ្ងៃទំនាក់ទំនងចុងក្រោយ',
+        'កំណត់ចំណាំ',
+      ],
     },
     sales: {
       kpiRevenue: 'ចំណូលលក់ផលិតផលសរុប',
@@ -996,6 +1132,9 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       summaryCardTitle: 'សង្ខេបគណនី',
       summaryContactsLabel: 'ទំនាក់ទំនងសរុប',
       summarySalesLabel: 'កំណត់ត្រាលក់សរុប',
+      themeLabel: 'រូបរាងផ្ទៃ',
+      themeLight: 'ភ្លឺ (Light)',
+      themeDark: 'ងងឹត (Dark)',
     },
   },
 };
