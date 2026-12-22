@@ -1,0 +1,6 @@
+{
+  "name": "Fieldbook",
+  "description": "A contact and location directory for organizing phone numbers, addresses, and categories.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

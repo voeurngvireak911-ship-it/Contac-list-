@@ -1,0 +1,182 @@
+{
+  "entities": {
+    "Contact": {
+      "title": "Contact",
+      "description": "A saved contact entry containing name, phone number, Telegram flag, location, category, item, and optional notes owned by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Full name or business name of the contact.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "Contact telephone number.",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[0-9+()\\-\\s.]{3,32}$"
+        },
+        "hasTelegram": {
+          "type": "boolean",
+          "description": "Whether this phone number is registered on Telegram."
+        },
+        "location": {
+          "type": "string",
+          "description": "City, address, or physical location for the contact.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "category": {
+          "type": "string",
+          "description": "Classification label such as Personal, Business, Client, Vendor, Emergency, or custom.",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "item": {
+          "type": "string",
+          "description": "Optional item, product, or service associated with the contact.",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional additional context or remarks for the contact.",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who owns this contact record.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the contact was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the contact was last modified."
+        }
+      },
+      "required": [
+        "name",
+        "phoneNumber",
+        "hasTelegram",
+        "location",
+        "category",
+        "item",
+        "notes",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Sale": {
+      "title": "Sale",
+      "description": "A product sale transaction owned by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "productName": {
+          "type": "string",
+          "description": "Name of the sold product or item.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "quantity": {
+          "type": "number",
+          "description": "Number of units sold."
+        },
+        "unitPrice": {
+          "type": "number",
+          "description": "Price per unit in USD."
+        },
+        "totalAmount": {
+          "type": "number",
+          "description": "Total sale revenue (quantity * unitPrice)."
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Optional customer or contact name.",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "location": {
+          "type": "string",
+          "description": "Location where the sale occurred.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "category": {
+          "type": "string",
+          "description": "Product or customer category.",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "saleDate": {
+          "type": "string",
+          "description": "ISO calendar date YYYY-MM-DD of the sale.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional sale remarks.",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who owns this sale record.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the sale was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the sale was last modified."
+        }
+      },
+      "required": [
+        "productName",
+        "quantity",
+        "unitPrice",
+        "totalAmount",
+        "customerName",
+        "location",
+        "category",
+        "saleDate",
+        "notes",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/contacts/{contactId}": {
+      "schema": {
+        "$ref": "#/entities/Contact"
+      },
+      "description": "Private user-owned contact directory records isolated by ownerId."
+    },
+    "/sales/{saleId}": {
+      "schema": {
+        "$ref": "#/entities/Sale"
+      },
+      "description": "Private user-owned product sale records isolated by ownerId."
+    }
+  }
+}

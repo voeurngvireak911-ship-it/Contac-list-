@@ -1,0 +1,344 @@
+import React, { useMemo, useState } from 'react';
+import { Layers, MapPin, Package, PieChart, Users } from 'lucide-react';
+import { Translations } from '../lib/i18n';
+import { SaleRecord } from '../lib/validation';
+
+export type DonutDimension = 'category' | 'location' | 'customer' | 'products';
+
+interface SalesDonutChartProps {
+  sales: SaleRecord[];
+  t: Translations;
+}
+
+const SLICE_COLORS = [
+  '#8B5CF6', // Violet
+  '#1D56A3', // Deep Blue
+  '#F59E0B', // Amber
+  '#EC4899', // Pink
+  '#10B981', // Emerald
+  '#06B6D4', // Cyan
+  '#EF4444', // Red
+  '#6366F1', // Indigo
+] as const;
+
+const KHR_PER_USD = 4100;
+
+function formatUsd(amount: number): string {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(amount);
+}
+
+function formatKhr(usd: number): string {
+  const khr = Math.round(usd * KHR_PER_USD);
+  return `${khr.toLocaleString('en-US')} ៛`;
+}
+
+export function SalesDonutChart({ sales, t }: SalesDonutChartProps) {
+  const [dimension, setDimension] = useState<DonutDimension>('category');
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+
+  const grouped = useMemo(() => {
+    const map = new Map<string, { label: string; revenue: number; units: number; orders: number }>();
+
+    for (const sale of sales) {
+      let key = '';
+      if (dimension === 'category') {
+        key = sale.category.trim();
+      } else if (dimension === 'location') {
+        key = sale.location.trim();
+      } else if (dimension === 'customer') {
+        key = sale.customerName.trim() || t.sales.walkInCustomer;
+      } else {
+        key = sale.productName.trim();
+      }
+      if (!key) continue;
+
+      const existing = map.get(key) ?? {
+        label: key,
+        revenue: 0,
+        units: 0,
+        orders: 0,
+      };
+      existing.revenue += sale.totalAmount;
+      existing.units += sale.quantity;
+      existing.orders += 1;
+      map.set(key, existing);
+    }
+
+    const sorted = Array.from(map.values()).sort(
+      (a, b) => b.revenue - a.revenue || b.units - a.units
+    );
+
+    const totalRevenue = sorted.reduce((sum, item) => sum + item.revenue, 0);
+    const totalUnits = sorted.reduce((sum, item) => sum + item.units, 0);
+    const useRevenue = totalRevenue > 0;
+    const denominator = useRevenue ? totalRevenue : Math.max(totalUnits, 1);
+
+    const slices = sorted.map((item, idx) => {
+      const weight = useRevenue ? item.revenue : item.units;
+      const pct = (weight / denominator) * 100;
+      return {
+        ...item,
+        pct,
+        color: SLICE_COLORS[idx % SLICE_COLORS.length],
+      };
+    });
+
+    return {
+      slices,
+      totalRevenue,
+      totalUnits,
+    };
+  }, [sales, dimension, t.sales.walkInCustomer]);
+
+  const tabs: Array<{
+    key: DonutDimension;
+    label: string;
+    Icon: React.ComponentType<{ className?: string }>;
+  }> = [
+    { key: 'category', label: t.sales.tabCategory, Icon: Layers },
+    { key: 'location', label: t.sales.tabLocation, Icon: MapPin },
+    { key: 'customer', label: t.sales.tabCustomer, Icon: Users },
+    { key: 'products', label: t.sales.tabProducts, Icon: Package },
+  ];
+
+  // SVG Donut Geometry
+  const size = 244;
+  const center = size / 2;
+  const radius = 88;
+  const strokeWidth = 36;
+  const circumference = 2 * Math.PI * radius;
+
+  const segments = useMemo(() => {
+    let offset = 0;
+    return grouped.slices.map((slice, idx) => {
+      const fraction = Math.max(0, slice.pct / 100);
+      const length = fraction * circumference;
+      const seg = {
+        ...slice,
+        index: idx,
+        length,
+        offset,
+      };
+      offset += length;
+      return seg;
+    });
+  }, [grouped.slices, circumference]);
+
+  const activeSlice =
+    activeIndex !== null && segments[activeIndex] ? segments[activeIndex] : null;
+
+  return (
+    <section
+      aria-label={t.sales.donutTitle}
+      className="bg-white border border-slate-200 rounded-2xl overflow-hidden"
+    >
+      {/* Card Header */}
+      <div className="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-blue-700 text-white flex items-center justify-center shrink-0">
+            <PieChart className="w-5 h-5" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h2 className="text-base sm:text-lg font-semibold text-slate-900 tracking-tight truncate">
+                {t.sales.donutTitle}
+              </h2>
+              <span className="inline-flex items-center px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-blue-700 bg-blue-50 border border-blue-200 rounded-full whitespace-nowrap shrink-0">
+                {t.sales.donutBadge}
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 mt-0.5">{t.sales.donutSubtitle}</p>
+          </div>
+        </div>
+
+        {/* Dimension Switcher Tabs */}
+        <div
+          role="tablist"
+          aria-label={t.sales.donutTitle}
+          className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-50 border border-slate-200 rounded-xl"
+        >
+          {tabs.map(({ key, label, Icon }) => {
+            const isSelected = dimension === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                onClick={() => {
+                  setDimension(key);
+                  setActiveIndex(null);
+                }}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
+                  isSelected
+                    ? 'bg-white text-blue-700 border border-slate-200/80 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900 border border-transparent'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Donut Chart + Breakdown List */}
+      <div className="p-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        {/* Left: SVG Donut Chart */}
+        <div className="lg:col-span-5 flex flex-col items-center justify-center">
+          <div className="relative w-[244px] h-[244px] flex items-center justify-center">
+            <svg
+              width={size}
+              height={size}
+              viewBox={`0 0 ${size} ${size}`}
+              className="transform -rotate-90 overflow-visible"
+              role="img"
+              aria-label={t.sales.donutTitle}
+            >
+              {/* Background Track */}
+              <circle
+                cx={center}
+                cy={center}
+                r={radius}
+                fill="none"
+                stroke="#F1F5F9"
+                strokeWidth={strokeWidth}
+              />
+
+              {segments.map((seg) => {
+                const isActive = activeIndex === seg.index;
+                const isDimmed = activeIndex !== null && !isActive;
+                const dashArray =
+                  segments.length === 1
+                    ? `${circumference} 0`
+                    : `${seg.length} ${Math.max(0, circumference - seg.length)}`;
+
+                return (
+                  <circle
+                    key={seg.label}
+                    cx={center}
+                    cy={center}
+                    r={radius}
+                    fill="none"
+                    stroke={seg.color}
+                    strokeWidth={isActive ? strokeWidth + 5 : strokeWidth}
+                    strokeDasharray={dashArray}
+                    strokeDashoffset={-seg.offset}
+                    opacity={isDimmed ? 0.38 : 1}
+                    className="cursor-pointer transition-all duration-200"
+                    onMouseEnter={() => setActiveIndex(seg.index)}
+                    onMouseLeave={() => setActiveIndex(null)}
+                    onClick={() =>
+                      setActiveIndex((prev) => (prev === seg.index ? null : seg.index))
+                    }
+                  />
+                );
+              })}
+            </svg>
+
+            {/* Center Readout */}
+            <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-8">
+              <span className="text-[11px] font-medium text-slate-500 max-w-[140px] truncate">
+                {activeSlice
+                  ? `${t.sales.itemPrefix[dimension]} ${activeSlice.label}`
+                  : t.sales.donutTotalLabel}
+              </span>
+              <span className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-slate-900 mt-0.5 leading-tight">
+                {formatUsd(activeSlice ? activeSlice.revenue : grouped.totalRevenue)}
+              </span>
+              <span className="text-xs font-medium font-mono tabular-nums text-blue-600 mt-0.5">
+                ≈ {formatKhr(activeSlice ? activeSlice.revenue : grouped.totalRevenue)}
+              </span>
+              <span className="text-[11px] text-slate-400 mt-1 font-mono tabular-nums">
+                {activeSlice
+                  ? `${activeSlice.pct.toFixed(1)}% · ${activeSlice.units} ${t.sales.unitsWord}`
+                  : t.sales.distinctCount(grouped.slices.length, t.sales.dimLabels[dimension])}
+              </span>
+            </div>
+          </div>
+
+          <p className="text-xs text-slate-400 mt-4 text-center">{t.sales.donutHoverHint}</p>
+        </div>
+
+        {/* Right: Ranked Percentage Breakdown Cards */}
+        <div className="lg:col-span-7 space-y-3 max-h-[380px] overflow-y-auto pr-1">
+          {segments.map((seg) => {
+            const isActive = activeIndex === seg.index;
+            return (
+              <div
+                key={seg.label}
+                onMouseEnter={() => setActiveIndex(seg.index)}
+                onMouseLeave={() => setActiveIndex(null)}
+                onClick={() =>
+                  setActiveIndex((prev) => (prev === seg.index ? null : seg.index))
+                }
+                className={`rounded-xl border px-4 py-3.5 transition-all cursor-pointer ${
+                  isActive
+                    ? 'border-blue-300 bg-blue-50/30'
+                    : 'border-slate-200 bg-white hover:border-slate-300'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span
+                      className="w-3 h-3 rounded-full shrink-0"
+                      style={{ backgroundColor: seg.color }}
+                      aria-hidden="true"
+                    />
+                    <span className="text-sm font-semibold text-slate-900 truncate">
+                      <span className="font-medium text-slate-500 mr-1.5">
+                        {t.sales.itemPrefix[dimension]}
+                      </span>
+                      {seg.label}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2.5 shrink-0">
+                    <span className="text-sm font-bold font-mono tabular-nums text-slate-900">
+                      {formatUsd(seg.revenue)}
+                    </span>
+                    <span
+                      className="inline-flex items-center justify-center px-2.5 py-0.5 text-xs font-bold font-mono tabular-nums text-white rounded-full min-w-[54px]"
+                      style={{ backgroundColor: seg.color }}
+                    >
+                      {seg.pct.toFixed(1)}%
+                    </span>
+                  </div>
+                </div>
+
+                {/* Progress Bar */}
+                <div className="mt-2.5 h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-all duration-300"
+                    style={{
+                      width: `${Math.max(2, Math.min(100, seg.pct))}%`,
+                      backgroundColor: seg.color,
+                    }}
+                  />
+                </div>
+
+                {/* Bottom Metadata Row */}
+                <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
+                  <span className="font-mono tabular-nums">
+                    {t.sales.qtyLabel}:{' '}
+                    <strong className="font-semibold text-slate-800">{seg.units}</strong>{' '}
+                    {t.sales.unitsWord} · {seg.orders} {t.sales.ordersWord}
+                  </span>
+                  <span className="font-mono tabular-nums text-slate-400">
+                    ≈ {formatKhr(seg.revenue)}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}

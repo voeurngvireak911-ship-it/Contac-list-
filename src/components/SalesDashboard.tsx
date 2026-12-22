@@ -1,0 +1,1031 @@
+import React, { useMemo, useState } from 'react';
+import {
+  AlertCircle,
+  Calendar,
+  Check,
+  DollarSign,
+  Download,
+  MapPin,
+  Package,
+  Pencil,
+  Tag,
+  Trash2,
+  User,
+  X,
+} from 'lucide-react';
+import { Language, Translations } from '../lib/i18n';
+import {
+  ContactRecord,
+  SALE_LIMITS,
+  SaleInput,
+  SaleRecord,
+  SaleValidationErrors,
+  sanitizeSaleInput,
+  validateSaleInput,
+} from '../lib/validation';
+import { SalesDonutChart } from './SalesDonutChart';
+
+interface SalesDashboardProps {
+  t: Translations;
+  lang: Language;
+  sales: SaleRecord[];
+  contacts: ContactRecord[];
+  loading: boolean;
+  existingCategories: string[];
+  existingLocations: string[];
+  onSaveSale: (input: SaleInput & { totalAmount: number }, editingId?: string) => Promise<void>;
+  onDeleteSale: (id: string) => Promise<void>;
+  onExportSalesExcel: (rows: SaleRecord[]) => void;
+}
+
+type DateFilter = 'all' | 'month' | 'today';
+
+function getTodayIso(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function formatUsd(amount: number): string {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(amount);
+}
+
+export function SalesDashboard({
+  t,
+  lang,
+  sales,
+  contacts,
+  loading,
+  existingCategories,
+  existingLocations,
+  onSaveSale,
+  onDeleteSale,
+  onExportSalesExcel,
+}: SalesDashboardProps) {
+  const todayIso = getTodayIso();
+  const monthPrefix = todayIso.slice(0, 7);
+
+  const [editingSale, setEditingSale] = useState<SaleRecord | null>(null);
+  const [selectedContactId, setSelectedContactId] = useState<string>('');
+  const [productName, setProductName] = useState('');
+  const [quantity, setQuantity] = useState<string>('1');
+  const [unitPrice, setUnitPrice] = useState<string>('0');
+  const [customerName, setCustomerName] = useState('');
+  const [location, setLocation] = useState('');
+  const [category, setCategory] = useState<string>(t.form.presetCategories[0]);
+  const [saleDate, setSaleDate] = useState<string>(todayIso);
+  const [notes, setNotes] = useState('');
+
+  const [errors, setErrors] = useState<SaleValidationErrors>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [savedMode, setSavedMode] = useState<'new' | 'edit' | null>(null);
+
+  const [dateFilter, setDateFilter] = useState<DateFilter>('all');
+  const [locationFilter, setLocationFilter] = useState<string>('All');
+  const [categoryFilter, setCategoryFilter] = useState<string>('All');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const locationOptions = useMemo(() => {
+    const base = [
+      ...t.form.presetLocations,
+      ...existingLocations,
+      ...sales.map((s) => s.location.trim()).filter(Boolean),
+    ];
+    return Array.from(new Set(base)).sort((a, b) => a.localeCompare(b, lang));
+  }, [t.form.presetLocations, existingLocations, sales, lang]);
+
+  const categorySuggestions = useMemo(() => {
+    const base = [
+      ...t.form.presetCategories,
+      ...sales.map((s) => s.category.trim()).filter(Boolean),
+    ];
+    return Array.from(new Set(base));
+  }, [t.form.presetCategories, sales]);
+
+  const productSuggestions = useMemo(() => {
+    const fromContacts = contacts.map((c) => c.item.trim()).filter(Boolean);
+    const fromSales = sales.map((s) => s.productName.trim()).filter(Boolean);
+    return Array.from(new Set([...t.form.presetItems, ...fromContacts, ...fromSales])).slice(0, 14);
+  }, [t.form.presetItems, contacts, sales]);
+
+  const computedPreviewTotal = useMemo(() => {
+    const q = Math.max(0, Number(quantity) || 0);
+    const p = Math.max(0, Number(unitPrice) || 0);
+    return q * p;
+  }, [quantity, unitPrice]);
+
+  const resetForm = () => {
+    setEditingSale(null);
+    setSelectedContactId('');
+    setProductName('');
+    setQuantity('1');
+    setUnitPrice('0');
+    setCustomerName('');
+    setLocation('');
+    setCategory(t.form.presetCategories[0]);
+    setSaleDate(todayIso);
+    setNotes('');
+    setErrors({});
+    setSubmitError(null);
+  };
+
+  const handlePrefillContact = (contactId: string) => {
+    setSelectedContactId(contactId);
+    if (!contactId) return;
+    const found = contacts.find((c) => c.id === contactId);
+    if (!found) return;
+    setCustomerName(found.name);
+    setLocation(found.location);
+    setCategory(found.category);
+    if (found.item.trim()) {
+      setProductName(found.item.trim());
+    }
+    setErrors({});
+  };
+
+  const handleStartEdit = (sale: SaleRecord) => {
+    setEditingSale(sale);
+    setSelectedContactId('');
+    setProductName(sale.productName);
+    setQuantity(String(sale.quantity));
+    setUnitPrice(String(sale.unitPrice));
+    setCustomerName(sale.customerName);
+    setLocation(sale.location);
+    setCategory(sale.category);
+    setSaleDate(sale.saleDate);
+    setNotes(sale.notes);
+    setErrors({});
+    setSubmitError(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const rawInput: SaleInput = {
+      productName,
+      quantity: Number(quantity),
+      unitPrice: Number(unitPrice),
+      customerName,
+      location,
+      category,
+      saleDate,
+      notes,
+    };
+
+    const validationErrors = validateSaleInput(rawInput, t.saleValidation);
+    if (Object.keys(validationErrors).length > 0) {
+      setErrors(validationErrors);
+      return;
+    }
+
+    const sanitized = sanitizeSaleInput(rawInput);
+    setIsSubmitting(true);
+    setSubmitError(null);
+
+    try {
+      await onSaveSale(sanitized, editingSale?.id);
+      const wasEditing = Boolean(editingSale);
+      resetForm();
+      setSavedMode(wasEditing ? 'edit' : 'new');
+      setTimeout(() => setSavedMode(null), 2400);
+    } catch (err) {
+      let msg = t.sales.genericSaveError;
+      if (err instanceof Error && err.message) {
+        try {
+          const parsed = JSON.parse(err.message);
+          msg = parsed?.error || err.message;
+        } catch {
+          msg = err.message;
+        }
+      }
+      setSubmitError(msg);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleConfirmDelete = async (id: string) => {
+    setDeletingId(id);
+    try {
+      await onDeleteSale(id);
+      setConfirmDeleteId(null);
+      if (editingSale?.id === id) {
+        resetForm();
+      }
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const filteredSales = useMemo(() => {
+    return sales.filter((s) => {
+      if (dateFilter === 'today' && s.saleDate !== todayIso) return false;
+      if (dateFilter === 'month' && !s.saleDate.startsWith(monthPrefix)) return false;
+      if (locationFilter !== 'All' && s.location.trim() !== locationFilter) return false;
+      if (categoryFilter !== 'All' && s.category.trim() !== categoryFilter) return false;
+      return true;
+    });
+  }, [sales, dateFilter, locationFilter, categoryFilter, todayIso, monthPrefix]);
+
+  const kpis = useMemo(() => {
+    const totalRevenue = filteredSales.reduce((sum, s) => sum + s.totalAmount, 0);
+    const totalUnits = filteredSales.reduce((sum, s) => sum + s.quantity, 0);
+    const orders = filteredSales.length;
+    const avgOrder = orders > 0 ? totalRevenue / orders : 0;
+    return { totalRevenue, totalUnits, orders, avgOrder };
+  }, [filteredSales]);
+
+  const productBreakdown = useMemo(() => {
+    const map = new Map<
+      string,
+      { productName: string; orders: number; units: number; revenue: number }
+    >();
+    for (const s of filteredSales) {
+      const key = s.productName.trim();
+      const prev = map.get(key) ?? {
+        productName: key,
+        orders: 0,
+        units: 0,
+        revenue: 0,
+      };
+      prev.orders += 1;
+      prev.units += s.quantity;
+      prev.revenue += s.totalAmount;
+      map.set(key, prev);
+    }
+    return Array.from(map.values()).sort((a, b) => b.revenue - a.revenue || b.units - a.units);
+  }, [filteredSales]);
+
+  const distinctSaleLocations = useMemo(() => {
+    return Array.from(new Set(sales.map((s) => s.location.trim()).filter(Boolean))).sort((a, b) =>
+      a.localeCompare(b, lang)
+    );
+  }, [sales, lang]);
+
+  const distinctSaleCategories = useMemo(() => {
+    return Array.from(new Set(sales.map((s) => s.category.trim()).filter(Boolean))).sort((a, b) =>
+      a.localeCompare(b, lang)
+    );
+  }, [sales, lang]);
+
+  return (
+    <div className="space-y-6">
+      {/* KPI Summary Strip */}
+      <section
+        aria-label="Sales key metrics"
+        className="bg-white border border-slate-200 rounded-xl px-6 py-5 flex flex-wrap items-center justify-between gap-6"
+      >
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-6 sm:gap-8 flex-1">
+          <div>
+            <p className="text-xs font-medium text-slate-500">{t.sales.kpiRevenue}</p>
+            <p className="text-2xl font-semibold text-slate-900 font-mono tabular-nums mt-0.5">
+              {formatUsd(kpis.totalRevenue)}
+            </p>
+          </div>
+          <div className="h-9 w-px bg-slate-200 hidden sm:block" aria-hidden="true" />
+          <div>
+            <p className="text-xs font-medium text-slate-500">{t.sales.kpiUnits}</p>
+            <p className="text-2xl font-semibold text-slate-900 font-mono tabular-nums mt-0.5">
+              {kpis.totalUnits.toLocaleString()}
+            </p>
+          </div>
+          <div className="h-9 w-px bg-slate-200 hidden sm:block" aria-hidden="true" />
+          <div>
+            <p className="text-xs font-medium text-slate-500">{t.sales.kpiOrders}</p>
+            <p className="text-2xl font-semibold text-slate-900 font-mono tabular-nums mt-0.5">
+              {kpis.orders.toLocaleString()}
+            </p>
+          </div>
+          <div className="h-9 w-px bg-slate-200 hidden sm:block" aria-hidden="true" />
+          <div>
+            <p className="text-xs font-medium text-slate-500">{t.sales.kpiAverage}</p>
+            <p className="text-2xl font-semibold text-slate-900 font-mono tabular-nums mt-0.5">
+              {formatUsd(kpis.avgOrder)}
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onExportSalesExcel(filteredSales)}
+          disabled={filteredSales.length === 0}
+          className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+        >
+          <Download className="w-4 h-4" aria-hidden="true" />
+          {t.sales.exportExcel}
+        </button>
+      </section>
+
+      {/* Shared Filter Bar */}
+      <div className="bg-white border border-slate-200 rounded-xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-4">
+        <div className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+          {(
+            [
+              ['all', t.sales.filterAllTime],
+              ['month', t.sales.filterThisMonth],
+              ['today', t.sales.filterToday],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setDateFilter(key)}
+              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                dateFilter === key
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <select
+            value={locationFilter}
+            onChange={(e) => setLocationFilter(e.target.value)}
+            aria-label={t.sales.locationLabel}
+            className="h-9 px-2.5 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700"
+          >
+            <option value="All">{t.sales.allLocations}</option>
+            {distinctSaleLocations.map((loc) => (
+              <option key={loc} value={loc}>
+                {loc}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            aria-label={t.sales.categoryLabel}
+            className="h-9 px-2.5 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700"
+          >
+            <option value="All">{t.sales.allCategories}</option>
+            {distinctSaleCategories.map((cat) => (
+              <option key={cat} value={cat}>
+                {cat}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* Circle % Donut Chart Breakdown */}
+      {!loading && filteredSales.length > 0 && (
+        <SalesDonutChart sales={filteredSales} t={t} />
+      )}
+
+      {/* Main 2-Column Split: Record Sale Form + Tables */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        {/* Left Column: Record Product Sale Form */}
+        <section
+          aria-labelledby="sale-form-heading"
+          className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-6"
+        >
+          <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100">
+            <div>
+              <h2
+                id="sale-form-heading"
+                className="text-lg font-semibold text-slate-900 tracking-tight"
+              >
+                {editingSale ? t.sales.formTitleEdit : t.sales.formTitleNew}
+              </h2>
+              <p className="text-sm text-slate-500 mt-1">{t.sales.formSubtitle}</p>
+            </div>
+            {editingSale && (
+              <button
+                type="button"
+                onClick={resetForm}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              >
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+                {t.form.cancel}
+              </button>
+            )}
+          </div>
+
+          <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
+            {/* Quick-fill from Contact */}
+            {contacts.length > 0 && !editingSale && (
+              <div>
+                <label
+                  htmlFor="sale-prefill-contact"
+                  className="block text-xs font-medium text-slate-600 mb-1.5"
+                >
+                  {t.sales.prefillLabel}
+                </label>
+                <select
+                  id="sale-prefill-contact"
+                  value={selectedContactId}
+                  onChange={(e) => handlePrefillContact(e.target.value)}
+                  className="w-full h-10 px-3 text-sm text-slate-900 bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700"
+                >
+                  <option value="">{t.sales.prefillPlaceholder}</option>
+                  {contacts.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                      {c.item ? ` — ${c.item}` : ''} ({c.location})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {/* Product Name */}
+            <div>
+              <label
+                htmlFor="sale-product"
+                className="block text-sm font-medium text-slate-700 mb-1.5"
+              >
+                {t.sales.productLabel} <span className="text-red-600" aria-hidden="true">*</span>
+              </label>
+              <div className="relative">
+                <Package
+                  className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  id="sale-product"
+                  type="text"
+                  value={productName}
+                  maxLength={SALE_LIMITS.PRODUCT_MAX}
+                  onChange={(e) => {
+                    setProductName(e.target.value);
+                    if (errors.productName) setErrors((p) => ({ ...p, productName: undefined }));
+                  }}
+                  placeholder={t.sales.productPlaceholder}
+                  aria-invalid={Boolean(errors.productName)}
+                  aria-describedby={errors.productName ? 'sale-product-error' : undefined}
+                  className={`w-full h-11 pl-10 pr-3.5 text-sm text-slate-900 placeholder:text-slate-400 bg-white border rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
+                    errors.productName ? 'border-red-500' : 'border-slate-300 hover:border-slate-400'
+                  }`}
+                />
+              </div>
+              {productSuggestions.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {productSuggestions.map((prod) => (
+                    <button
+                      key={prod}
+                      type="button"
+                      onClick={() => {
+                        setProductName(prod);
+                        if (errors.productName) {
+                          setErrors((p) => ({ ...p, productName: undefined }));
+                        }
+                      }}
+                      className={`px-2.5 py-1 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 ${
+                        productName.trim().toLowerCase() === prod.toLowerCase()
+                          ? 'bg-blue-700 text-white border-blue-700'
+                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      {prod}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {errors.productName && (
+                <p id="sale-product-error" role="alert" className="mt-1.5 flex items-center gap-1.5 text-xs text-red-700">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>{errors.productName}</span>
+                </p>
+              )}
+            </div>
+
+            {/* Quantity + Unit Price */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor="sale-quantity"
+                  className="block text-sm font-medium text-slate-700 mb-1.5"
+                >
+                  {t.sales.quantityLabel} <span className="text-red-600" aria-hidden="true">*</span>
+                </label>
+                <input
+                  id="sale-quantity"
+                  type="number"
+                  min={1}
+                  max={SALE_LIMITS.QUANTITY_MAX}
+                  step={1}
+                  value={quantity}
+                  onChange={(e) => {
+                    setQuantity(e.target.value);
+                    if (errors.quantity) setErrors((p) => ({ ...p, quantity: undefined }));
+                  }}
+                  aria-invalid={Boolean(errors.quantity)}
+                  aria-describedby={errors.quantity ? 'sale-quantity-error' : undefined}
+                  className={`w-full h-11 px-3.5 text-sm font-mono tabular-nums text-slate-900 bg-white border rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
+                    errors.quantity ? 'border-red-500' : 'border-slate-300 hover:border-slate-400'
+                  }`}
+                />
+                {errors.quantity && (
+                  <p id="sale-quantity-error" role="alert" className="mt-1 text-xs text-red-700">
+                    {errors.quantity}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="sale-unit-price"
+                  className="block text-sm font-medium text-slate-700 mb-1.5"
+                >
+                  {t.sales.unitPriceLabel} <span className="text-red-600" aria-hidden="true">*</span>
+                </label>
+                <div className="relative">
+                  <DollarSign
+                    className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="sale-unit-price"
+                    type="number"
+                    min={0}
+                    max={SALE_LIMITS.PRICE_MAX}
+                    step="0.01"
+                    value={unitPrice}
+                    onChange={(e) => {
+                      setUnitPrice(e.target.value);
+                      if (errors.unitPrice) setErrors((p) => ({ ...p, unitPrice: undefined }));
+                    }}
+                    aria-invalid={Boolean(errors.unitPrice)}
+                    aria-describedby={errors.unitPrice ? 'sale-unit-price-error' : undefined}
+                    className={`w-full h-11 pl-9 pr-3 text-sm font-mono tabular-nums text-slate-900 bg-white border rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
+                      errors.unitPrice ? 'border-red-500' : 'border-slate-300 hover:border-slate-400'
+                    }`}
+                  />
+                </div>
+                {errors.unitPrice && (
+                  <p id="sale-unit-price-error" role="alert" className="mt-1 text-xs text-red-700">
+                    {errors.unitPrice}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Live Computed Total */}
+            <div className="px-4 py-3 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between">
+              <span className="text-xs font-medium text-slate-600">
+                {t.sales.computedTotalLabel}
+              </span>
+              <span className="text-base font-semibold font-mono tabular-nums text-slate-900">
+                {formatUsd(computedPreviewTotal)}
+              </span>
+            </div>
+
+            {/* Location Select */}
+            <div>
+              <label
+                htmlFor="sale-location"
+                className="block text-sm font-medium text-slate-700 mb-1.5"
+              >
+                {t.sales.locationLabel} <span className="text-red-600" aria-hidden="true">*</span>
+              </label>
+              <div className="relative">
+                <MapPin
+                  className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <select
+                  id="sale-location"
+                  value={location}
+                  onChange={(e) => {
+                    setLocation(e.target.value);
+                    if (errors.location) setErrors((p) => ({ ...p, location: undefined }));
+                  }}
+                  aria-invalid={Boolean(errors.location)}
+                  aria-describedby={errors.location ? 'sale-location-error' : undefined}
+                  className={`w-full h-11 pl-10 pr-3.5 text-sm text-slate-900 bg-white border rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
+                    errors.location ? 'border-red-500' : 'border-slate-300 hover:border-slate-400'
+                  }`}
+                >
+                  <option value="">{t.form.locationSelectPlaceholder}</option>
+                  {locationOptions.map((loc) => (
+                    <option key={loc} value={loc}>
+                      {loc}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {errors.location && (
+                <p id="sale-location-error" role="alert" className="mt-1.5 flex items-center gap-1.5 text-xs text-red-700">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>{errors.location}</span>
+                </p>
+              )}
+            </div>
+
+            {/* Category */}
+            <div>
+              <label
+                htmlFor="sale-category"
+                className="block text-sm font-medium text-slate-700 mb-1.5"
+              >
+                {t.sales.categoryLabel} <span className="text-red-600" aria-hidden="true">*</span>
+              </label>
+              <div className="relative">
+                <Tag
+                  className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  id="sale-category"
+                  type="text"
+                  value={category}
+                  maxLength={SALE_LIMITS.CATEGORY_MAX}
+                  onChange={(e) => {
+                    setCategory(e.target.value);
+                    if (errors.category) setErrors((p) => ({ ...p, category: undefined }));
+                  }}
+                  aria-invalid={Boolean(errors.category)}
+                  aria-describedby={errors.category ? 'sale-category-error' : undefined}
+                  className={`w-full h-11 pl-10 pr-3.5 text-sm text-slate-900 bg-white border rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
+                    errors.category ? 'border-red-500' : 'border-slate-300 hover:border-slate-400'
+                  }`}
+                />
+              </div>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {categorySuggestions.slice(0, 20).map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => {
+                      setCategory(cat);
+                      if (errors.category) setErrors((p) => ({ ...p, category: undefined }));
+                    }}
+                    className={`px-2.5 py-1 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 ${
+                      category.trim().toLowerCase() === cat.toLowerCase()
+                        ? 'bg-blue-700 text-white border-blue-700'
+                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+              {errors.category && (
+                <p id="sale-category-error" role="alert" className="mt-1.5 flex items-center gap-1.5 text-xs text-red-700">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>{errors.category}</span>
+                </p>
+              )}
+            </div>
+
+            {/* Customer Name + Date */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor="sale-customer"
+                  className="block text-sm font-medium text-slate-700 mb-1.5"
+                >
+                  {t.sales.customerLabel}
+                </label>
+                <div className="relative">
+                  <User
+                    className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="sale-customer"
+                    type="text"
+                    value={customerName}
+                    maxLength={SALE_LIMITS.CUSTOMER_MAX}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    placeholder={t.sales.customerPlaceholder}
+                    className="w-full h-11 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 hover:border-slate-400 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="sale-date"
+                  className="block text-sm font-medium text-slate-700 mb-1.5"
+                >
+                  {t.sales.dateLabel} <span className="text-red-600" aria-hidden="true">*</span>
+                </label>
+                <div className="relative">
+                  <Calendar
+                    className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="sale-date"
+                    type="date"
+                    value={saleDate}
+                    onChange={(e) => {
+                      setSaleDate(e.target.value);
+                      if (errors.saleDate) setErrors((p) => ({ ...p, saleDate: undefined }));
+                    }}
+                    aria-invalid={Boolean(errors.saleDate)}
+                    aria-describedby={errors.saleDate ? 'sale-date-error' : undefined}
+                    className={`w-full h-11 pl-9 pr-3 text-sm font-mono tabular-nums text-slate-900 bg-white border rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
+                      errors.saleDate ? 'border-red-500' : 'border-slate-300 hover:border-slate-400'
+                    }`}
+                  />
+                </div>
+                {errors.saleDate && (
+                  <p id="sale-date-error" role="alert" className="mt-1 text-xs text-red-700">
+                    {errors.saleDate}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Notes */}
+            <div>
+              <label
+                htmlFor="sale-notes"
+                className="block text-sm font-medium text-slate-700 mb-1.5"
+              >
+                {t.sales.notesLabel}{' '}
+                <span className="text-slate-400 font-normal">{t.form.optionalTag}</span>
+              </label>
+              <input
+                id="sale-notes"
+                type="text"
+                value={notes}
+                maxLength={SALE_LIMITS.NOTES_MAX}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder={t.sales.notesPlaceholder}
+                className="w-full h-11 px-3.5 text-sm text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 hover:border-slate-400 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700"
+              />
+            </div>
+
+            {submitError && (
+              <div
+                role="alert"
+                className="p-3 bg-red-50 border border-red-200 rounded-lg flex items-start gap-2 text-xs text-red-800"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>{submitError}</span>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="w-full h-11 px-4 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg transition-colors inline-flex items-center justify-center whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+            >
+              {isSubmitting
+                ? editingSale
+                  ? t.sales.submittingEdit
+                  : t.sales.submittingNew
+                : editingSale
+                  ? t.sales.submitEdit
+                  : t.sales.submitNew}
+            </button>
+
+            {savedMode && (
+              <p
+                role="status"
+                className="flex items-center justify-center gap-1.5 text-xs font-medium text-emerald-700"
+              >
+                <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{savedMode === 'edit' ? t.sales.updatedMessage : t.sales.savedMessage}</span>
+              </p>
+            )}
+          </form>
+        </section>
+
+        {/* Right Column: Analytics & Transactions */}
+        <div className="lg:col-span-8 space-y-6">
+          {loading ? (
+            <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+              {[1, 2, 3].map((row) => (
+                <div key={row} className="h-8 bg-slate-100 rounded animate-pulse" />
+              ))}
+            </div>
+          ) : sales.length === 0 ? (
+            <div className="bg-white border border-slate-200 rounded-xl px-6 py-16 text-center">
+              <h3 className="text-base font-semibold text-slate-900">{t.sales.emptyTitle}</h3>
+              <p className="text-sm text-slate-500 mt-1.5 max-w-md mx-auto leading-relaxed">
+                {t.sales.emptyDesc}
+              </p>
+            </div>
+          ) : filteredSales.length === 0 ? (
+            <div className="bg-white border border-slate-200 rounded-xl px-6 py-14 text-center">
+              <h3 className="text-base font-semibold text-slate-900">
+                {t.sales.filteredEmptyTitle}
+              </h3>
+              <p className="text-sm text-slate-500 mt-1.5">{t.sales.filteredEmptyDesc}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setDateFilter('all');
+                  setLocationFilter('All');
+                  setCategoryFilter('All');
+                }}
+                className="mt-4 inline-flex items-center px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
+              >
+                {t.sales.clearFilters}
+              </button>
+            </div>
+          ) : (
+            <>
+              {/* Top Sold Products Table */}
+              <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                <div className="px-5 py-4 border-b border-slate-200">
+                  <h3 className="text-base font-semibold text-slate-900">
+                    {t.sales.productBreakdownTitle}
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    {t.sales.productBreakdownSubtitle}
+                  </p>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
+                        <th scope="col" className="py-3 pl-5 pr-4">
+                          {t.sales.colProduct}
+                        </th>
+                        <th scope="col" className="py-3 px-4 text-right">
+                          {t.sales.colOrders}
+                        </th>
+                        <th scope="col" className="py-3 px-4 text-right">
+                          {t.sales.colUnits}
+                        </th>
+                        <th scope="col" className="py-3 px-4 min-w-[140px]">
+                          {t.sales.colShare}
+                        </th>
+                        <th scope="col" className="py-3 pl-4 pr-5 text-right">
+                          {t.sales.colRevenue}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-sm">
+                      {productBreakdown.map((item) => {
+                        const sharePct =
+                          kpis.totalRevenue > 0
+                            ? (item.revenue / kpis.totalRevenue) * 100
+                            : (item.units / Math.max(kpis.totalUnits, 1)) * 100;
+                        return (
+                          <tr key={item.productName} className="hover:bg-slate-50/80">
+                            <td className="py-3 pl-5 pr-4 font-medium text-slate-900">
+                              {item.productName}
+                            </td>
+                            <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700">
+                              {item.orders}
+                            </td>
+                            <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-900 font-medium">
+                              {item.units.toLocaleString()}
+                            </td>
+                            <td className="py-3 px-4">
+                              <div className="flex items-center gap-2">
+                                <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
+                                  <div
+                                    className="h-full bg-blue-700 rounded-full"
+                                    style={{ width: `${Math.max(4, Math.min(100, sharePct))}%` }}
+                                  />
+                                </div>
+                                <span className="text-xs font-mono tabular-nums text-slate-600 w-11 text-right">
+                                  {sharePct.toFixed(0)}%
+                                </span>
+                              </div>
+                            </td>
+                            <td className="py-3 pl-4 pr-5 text-right font-mono tabular-nums font-semibold text-slate-900">
+                              {formatUsd(item.revenue)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Recent Sale Transactions Table */}
+              <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                <div className="px-5 py-4 border-b border-slate-200">
+                  <h3 className="text-base font-semibold text-slate-900">
+                    {t.sales.transactionsTitle}
+                  </h3>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
+                        <th scope="col" className="py-3 pl-5 pr-4">
+                          {t.sales.colDate}
+                        </th>
+                        <th scope="col" className="py-3 px-4">
+                          {t.sales.colProduct}
+                        </th>
+                        <th scope="col" className="py-3 px-4">
+                          {t.sales.colCustomer}
+                        </th>
+                        <th scope="col" className="py-3 px-4">
+                          {t.sales.locationLabel}
+                        </th>
+                        <th scope="col" className="py-3 px-4 text-right">
+                          {t.sales.colQty}
+                        </th>
+                        <th scope="col" className="py-3 px-4 text-right">
+                          {t.sales.colUnitPrice}
+                        </th>
+                        <th scope="col" className="py-3 px-4 text-right">
+                          {t.sales.colTotal}
+                        </th>
+                        <th scope="col" className="py-3 pl-4 pr-5 text-right">
+                          {t.sales.colActions}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-sm">
+                      {filteredSales.map((sale) => {
+                        const isConfirming = confirmDeleteId === sale.id;
+                        const isDeleting = deletingId === sale.id;
+                        return (
+                          <tr key={sale.id} className="hover:bg-slate-50/80 align-middle">
+                            <td className="py-3 pl-5 pr-4 font-mono tabular-nums text-xs text-slate-600 whitespace-nowrap">
+                              {sale.saleDate}
+                            </td>
+                            <td className="py-3 px-4">
+                              <div className="font-medium text-slate-900">{sale.productName}</div>
+                              <div className="text-xs text-slate-500">
+                                {sale.category}
+                                {sale.notes ? ` · ${sale.notes}` : ''}
+                              </div>
+                            </td>
+                            <td className="py-3 px-4 text-slate-700">
+                              {sale.customerName || <span className="text-slate-400">—</span>}
+                            </td>
+                            <td className="py-3 px-4 text-slate-700 whitespace-nowrap">
+                              {sale.location}
+                            </td>
+                            <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-800">
+                              {sale.quantity}
+                            </td>
+                            <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-600">
+                              {formatUsd(sale.unitPrice)}
+                            </td>
+                            <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-slate-900">
+                              {formatUsd(sale.totalAmount)}
+                            </td>
+                            <td className="py-3 pl-4 pr-5 text-right whitespace-nowrap">
+                              {isConfirming ? (
+                                <div className="inline-flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    disabled={isDeleting}
+                                    onClick={() => handleConfirmDelete(sale.id)}
+                                    className="px-2.5 py-1 text-xs font-medium text-white bg-red-600 hover:bg-red-700 rounded-md"
+                                  >
+                                    {isDeleting ? t.directory.deleting : t.directory.confirmDelete}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isDeleting}
+                                    onClick={() => setConfirmDeleteId(null)}
+                                    className="px-2.5 py-1 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-md"
+                                  >
+                                    {t.directory.cancelDelete}
+                                  </button>
+                                </div>
+                              ) : (
+                                <div className="inline-flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleStartEdit(sale)}
+                                    aria-label={t.directory.editAria(sale.productName)}
+                                    className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors"
+                                  >
+                                    <Pencil className="w-4 h-4" aria-hidden="true" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteId(sale.id)}
+                                    aria-label={t.directory.deleteAria(sale.productName)}
+                                    className="p-1.5 text-slate-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors"
+                                  >
+                                    <Trash2 className="w-4 h-4" aria-hidden="true" />
+                                  </button>
+                                </div>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
