@@ -141,6 +141,52 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    // UserSetting Validation Blueprint (synchronized with firebase-blueprint.json)
+    function isValidUserSetting(data) {
+      return data.keys().hasAll([
+          'displayName',
+          'businessPhone',
+          'defaultLocation',
+          'language',
+          'displayCurrency',
+          'exchangeRate',
+          'ownerId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'displayName',
+          'businessPhone',
+          'defaultLocation',
+          'language',
+          'displayCurrency',
+          'exchangeRate',
+          'ownerId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 100
+        && data.businessPhone is string
+        && data.businessPhone.size() <= 32
+        && data.businessPhone.matches('^(|[0-9+()\\-\\s.]{3,32})$')
+        && data.defaultLocation is string
+        && data.defaultLocation.size() <= 160
+        && data.language is string
+        && data.language in ['en', 'km']
+        && data.displayCurrency is string
+        && data.displayCurrency in ['KHR', 'USD']
+        && data.exchangeRate is number
+        && data.exchangeRate >= 100
+        && data.exchangeRate <= 100000
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     match /contacts/{contactId} {
       // PII Isolation: strictly owner-only reads
       allow get: if isSignedIn()
@@ -224,6 +270,47 @@ service cloud.firestore {
       // Owner-Only Delete
       allow delete: if isVerifiedUser()
         && isValidId(saleId)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    match /userSettings/{userId} {
+      // Strict owner-only single-doc read; no list scraping needed
+      allow get: if isSignedIn()
+        && isValidId(userId)
+        && userId == request.auth.uid;
+
+      allow list: if false;
+
+      // Verified Creation bound to request.auth.uid
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidUserSetting(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      // Action-Based Update with Immutable ownerId & createdAt
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidUserSetting(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'businessPhone',
+          'defaultLocation',
+          'language',
+          'displayCurrency',
+          'exchangeRate',
+          'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
         && existing().ownerId == request.auth.uid;
     }
   }

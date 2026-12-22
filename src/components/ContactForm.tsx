@@ -16,6 +16,7 @@ interface ContactFormProps {
   existingCategories: string[];
   existingLocations: string[];
   existingItems: string[];
+  defaultLocation?: string;
   onSave: (input: ContactInput, editingId?: string) => Promise<void>;
   onCancelEdit: () => void;
   nameInputRef: React.RefObject<HTMLInputElement | null>;
@@ -27,6 +28,7 @@ export function ContactForm({
   existingCategories,
   existingLocations,
   existingItems,
+  defaultLocation = '',
   onSave,
   onCancelEdit,
   nameInputRef,
@@ -37,7 +39,7 @@ export function ContactForm({
     name: '',
     phoneNumber: '',
     hasTelegram: false,
-    location: '',
+    location: defaultLocation,
     category: defaultCategory,
     item: '',
     notes: '',
@@ -65,14 +67,14 @@ export function ContactForm({
         name: '',
         phoneNumber: '',
         hasTelegram: false,
-        location: '',
+        location: defaultLocation,
         category: defaultCategory,
         item: '',
         notes: '',
       });
       setErrors({});
     }
-  }, [editingContact, defaultCategory]);
+  }, [editingContact, defaultCategory, defaultLocation]);
 
   const categorySuggestions = Array.from(new Set(t.form.presetCategories));
 
@@ -116,7 +118,7 @@ export function ContactForm({
           name: '',
           phoneNumber: '',
           hasTelegram: false,
-          location: '',
+          location: defaultLocation,
           category: sanitized.category,
           item: '',
           notes: '',
@@ -144,7 +146,7 @@ export function ContactForm({
   return (
     <section
       aria-labelledby="contact-form-heading"
-      className="bg-white border border-slate-200 rounded-xl p-6"
+      className="bg-white border border-slate-200 rounded-xl p-4 sm:p-6"
     >
       <div className="flex items-start justify-between gap-4 pb-5 border-b border-slate-100">
         <div>

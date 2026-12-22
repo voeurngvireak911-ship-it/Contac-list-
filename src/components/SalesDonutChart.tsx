@@ -9,6 +9,7 @@ interface SalesDonutChartProps {
   sales: SaleRecord[];
   t: Translations;
   exchangeRate?: number;
+  displayCurrency?: 'KHR' | 'USD';
 }
 
 const SLICE_COLORS = [
@@ -42,7 +43,12 @@ export function SalesDonutChart({
   sales,
   t,
   exchangeRate = DEFAULT_KHR_PER_USD,
+  displayCurrency = 'KHR',
 }: SalesDonutChartProps) {
+  const formatPrimary = (usd: number) =>
+    displayCurrency === 'KHR' ? formatKhr(usd, exchangeRate) : formatUsd(usd);
+  const formatSecondary = (usd: number) =>
+    displayCurrency === 'KHR' ? formatUsd(usd) : formatKhr(usd, exchangeRate);
   const [dimension, setDimension] = useState<DonutDimension>('category');
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
@@ -143,14 +149,14 @@ export function SalesDonutChart({
       className="bg-white border border-slate-200 rounded-2xl overflow-hidden"
     >
       {/* Card Header */}
-      <div className="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5 min-w-0">
+      <div className="px-4 sm:px-6 py-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex items-start sm:items-center gap-3.5 min-w-0">
           <div className="w-10 h-10 rounded-xl bg-blue-700 text-white flex items-center justify-center shrink-0">
             <PieChart className="w-5 h-5" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h2 className="text-base sm:text-lg font-semibold text-slate-900 tracking-tight truncate">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-base sm:text-lg font-semibold text-slate-900 tracking-tight">
                 {t.sales.donutTitle}
               </h2>
               <span className="inline-flex items-center px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-blue-700 bg-blue-50 border border-blue-200 rounded-full whitespace-nowrap shrink-0">
@@ -165,7 +171,7 @@ export function SalesDonutChart({
         <div
           role="tablist"
           aria-label={t.sales.donutTitle}
-          className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-50 border border-slate-200 rounded-xl"
+          className="grid grid-cols-2 sm:inline-flex sm:flex-wrap items-center gap-1 p-1 bg-slate-50 border border-slate-200 rounded-xl w-full lg:w-auto"
         >
           {tabs.map(({ key, label, Icon }) => {
             const isSelected = dimension === key;
@@ -179,14 +185,14 @@ export function SalesDonutChart({
                   setDimension(key);
                   setActiveIndex(null);
                 }}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
+                className={`inline-flex items-center justify-center sm:justify-start gap-1.5 px-2.5 sm:px-3 py-2 sm:py-1.5 text-xs font-medium rounded-lg transition-colors truncate sm:whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
                   isSelected
                     ? 'bg-white text-blue-700 border border-slate-200/80 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900 border border-transparent'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>{label}</span>
+                <span className="truncate">{label}</span>
               </button>
             );
           })}
@@ -194,7 +200,7 @@ export function SalesDonutChart({
       </div>
 
       {/* Donut Chart + Breakdown List */}
-      <div className="p-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+      <div className="p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
         {/* Left: SVG Donut Chart */}
         <div className="lg:col-span-5 flex flex-col items-center justify-center">
           <div className="relative w-[244px] h-[244px] flex items-center justify-center">
@@ -254,11 +260,11 @@ export function SalesDonutChart({
                   ? `${t.sales.itemPrefix[dimension]} ${activeSlice.label}`
                   : t.sales.donutTotalLabel}
               </span>
-              <span className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-slate-900 mt-0.5 leading-tight">
-                {formatUsd(activeSlice ? activeSlice.revenue : grouped.totalRevenue)}
+              <span className="text-lg sm:text-xl font-bold font-mono tabular-nums text-slate-900 mt-0.5 leading-tight">
+                {formatPrimary(activeSlice ? activeSlice.revenue : grouped.totalRevenue)}
               </span>
               <span className="text-xs font-medium font-mono tabular-nums text-blue-600 mt-0.5">
-                ≈ {formatKhr(activeSlice ? activeSlice.revenue : grouped.totalRevenue, exchangeRate)}
+                ≈ {formatSecondary(activeSlice ? activeSlice.revenue : grouped.totalRevenue)}
               </span>
               <span className="text-[11px] text-slate-400 mt-1 font-mono tabular-nums">
                 {activeSlice
@@ -272,7 +278,7 @@ export function SalesDonutChart({
         </div>
 
         {/* Right: Ranked Percentage Breakdown Cards */}
-        <div className="lg:col-span-7 space-y-3 max-h-[380px] overflow-y-auto pr-1">
+        <div className="lg:col-span-7 space-y-3 lg:max-h-[380px] lg:overflow-y-auto lg:pr-1">
           {segments.map((seg) => {
             const isActive = activeIndex === seg.index;
             return (
@@ -283,14 +289,14 @@ export function SalesDonutChart({
                 onClick={() =>
                   setActiveIndex((prev) => (prev === seg.index ? null : seg.index))
                 }
-                className={`rounded-xl border px-4 py-3.5 transition-all cursor-pointer ${
+                className={`rounded-xl border px-3.5 sm:px-4 py-3 sm:py-3.5 transition-all cursor-pointer ${
                   isActive
                     ? 'border-blue-300 bg-blue-50/30'
                     : 'border-slate-200 bg-white hover:border-slate-300'
                 }`}
               >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0 flex-1">
                     <span
                       className="w-3 h-3 rounded-full shrink-0"
                       style={{ backgroundColor: seg.color }}
@@ -304,9 +310,9 @@ export function SalesDonutChart({
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2.5 shrink-0">
+                  <div className="flex items-center gap-2 shrink-0">
                     <span className="text-sm font-bold font-mono tabular-nums text-slate-900">
-                      {formatUsd(seg.revenue)}
+                      {formatPrimary(seg.revenue)}
                     </span>
                     <span
                       className="inline-flex items-center justify-center px-2.5 py-0.5 text-xs font-bold font-mono tabular-nums text-white rounded-full min-w-[54px]"
@@ -336,7 +342,7 @@ export function SalesDonutChart({
                     {t.sales.unitsWord} · {seg.orders} {t.sales.ordersWord}
                   </span>
                   <span className="font-mono tabular-nums text-slate-400">
-                    ≈ {formatKhr(seg.revenue, exchangeRate)}
+                    ≈ {formatSecondary(seg.revenue)}
                   </span>
                 </div>
               </div>

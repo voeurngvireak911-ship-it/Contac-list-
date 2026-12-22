@@ -9,6 +9,7 @@ import {
   onSnapshot,
   query,
   serverTimestamp,
+  setDoc,
   Timestamp,
   updateDoc,
   where,
@@ -21,9 +22,11 @@ import {
   MapPin,
   Phone,
   Plus,
+  Settings,
   Tag,
   UserCheck,
 } from 'lucide-react';
+import { AccountSettings } from './components/AccountSettings';
 import { ContactDirectory } from './components/ContactDirectory';
 import { ContactForm } from './components/ContactForm';
 import { SalesDashboard } from './components/SalesDashboard';
@@ -35,10 +38,20 @@ import {
   OperationType,
 } from './lib/firebase';
 import { Language, TRANSLATIONS } from './lib/i18n';
-import { ContactInput, ContactRecord, SaleInput, SaleRecord } from './lib/validation';
+import { exportSalesExcel } from './lib/salesReportExport';
+import {
+  ContactInput,
+  ContactRecord,
+  SaleInput,
+  SaleRecord,
+  UserSettingInput,
+  UserSettingRecord,
+} from './lib/validation';
 
 const LANG_STORAGE_KEY = 'fieldbook_lang';
-type ActivePage = 'add' | 'directory' | 'dashboard';
+const KHR_RATE_STORAGE_KEY = 'fieldbook_khr_rate';
+const DISPLAY_CURRENCY_STORAGE_KEY = 'fieldbook_display_currency';
+type ActivePage = 'add' | 'directory' | 'dashboard' | 'settings';
 
 function getInitialLanguage(): Language {
   try {
@@ -54,6 +67,7 @@ function getPageFromHash(): ActivePage {
   if (typeof window === 'undefined') return 'add';
   if (window.location.hash === '#/directory') return 'directory';
   if (window.location.hash === '#/dashboard') return 'dashboard';
+  if (window.location.hash === '#/settings') return 'settings';
   return 'add';
 }
 
@@ -78,6 +92,8 @@ export default function App() {
   const [loadingContacts, setLoadingContacts] = useState(false);
   const [sales, setSales] = useState<SaleRecord[]>([]);
   const [loadingSales, setLoadingSales] = useState(false);
+  const [userSettings, setUserSettings] = useState<UserSettingRecord | null>(null);
+  const [loadingSettings, setLoadingSettings] = useState(false);
 
   const [editingContact, setEditingContact] = useState<ContactRecord | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
@@ -90,7 +106,13 @@ export default function App() {
   const navigateTo = (page: ActivePage) => {
     setActivePage(page);
     const targetHash =
-      page === 'directory' ? '#/directory' : page === 'dashboard' ? '#/dashboard' : '#/add';
+      page === 'directory'
+        ? '#/directory'
+        : page === 'dashboard'
+          ? '#/dashboard'
+          : page === 'settings'
+            ? '#/settings'
+            : '#/add';
     if (window.location.hash !== targetHash) {
       window.location.hash = targetHash;
     }
@@ -121,6 +143,7 @@ export default function App() {
       if (!nextUser) {
         setContacts([]);
         setSales([]);
+        setUserSettings(null);
         setEditingContact(null);
         setSelectedCategory('All');
         setSelectedLocation('All');
@@ -219,6 +242,52 @@ export default function App() {
     return unsubscribe;
   }, [authReady, uid]);
 
+  useEffect(() => {
+    if (!authReady || !uid) return;
+
+    setLoadingSettings(true);
+    const path = `userSettings/${uid}`;
+    const settingsRef = doc(db, 'userSettings', uid);
+
+    const unsubscribe = onSnapshot(
+      settingsRef,
+      (docSnap) => {
+        if (docSnap.exists()) {
+          const data = docSnap.data();
+          const nextSettings: UserSettingRecord = {
+            displayName: String(data.displayName ?? ''),
+            businessPhone: String(data.businessPhone ?? ''),
+            defaultLocation: String(data.defaultLocation ?? ''),
+            language: data.language === 'km' ? 'km' : 'en',
+            displayCurrency: data.displayCurrency === 'USD' ? 'USD' : 'KHR',
+            exchangeRate: Number(data.exchangeRate ?? 4100),
+            ownerId: String(data.ownerId ?? uid),
+            createdAtMs: timestampToMs(data.createdAt),
+            updatedAtMs: timestampToMs(data.updatedAt),
+          };
+          setUserSettings(nextSettings);
+          setLang(nextSettings.language);
+          try {
+            localStorage.setItem(LANG_STORAGE_KEY, nextSettings.language);
+            localStorage.setItem(DISPLAY_CURRENCY_STORAGE_KEY, nextSettings.displayCurrency);
+            localStorage.setItem(KHR_RATE_STORAGE_KEY, String(nextSettings.exchangeRate));
+          } catch {
+            // Ignore storage errors
+          }
+        } else {
+          setUserSettings(null);
+        }
+        setLoadingSettings(false);
+      },
+      (error) => {
+        setLoadingSettings(false);
+        handleFirestoreError(error, OperationType.GET, path);
+      }
+    );
+
+    return unsubscribe;
+  }, [authReady, uid]);
+
   const existingCategories = useMemo(() => {
     return Array.from(new Set(contacts.map((c) => c.category))).sort((a, b) =>
       a.localeCompare(b, lang)
@@ -251,8 +320,65 @@ export default function App() {
     }
   };
 
+  const handleSwitchAccount = async () => {
+    setAuthError(null);
+    try {
+      googleProvider.setCustomParameters({ prompt: 'select_account' });
+      await signInWithPopup(auth, googleProvider);
+    } catch {
+      // User closed popup
+    }
+  };
+
   const handleSignOut = async () => {
     await signOut(auth);
+  };
+
+  const handleSaveUserSettings = async (input: UserSettingInput) => {
+    if (!user) return;
+    const docPath = `userSettings/${user.uid}`;
+    const settingsRef = doc(db, 'userSettings', user.uid);
+
+    setLang(input.language);
+    try {
+      localStorage.setItem(LANG_STORAGE_KEY, input.language);
+      localStorage.setItem(DISPLAY_CURRENCY_STORAGE_KEY, input.displayCurrency);
+      localStorage.setItem(KHR_RATE_STORAGE_KEY, String(input.exchangeRate));
+    } catch {
+      // Ignore storage errors
+    }
+
+    try {
+      if (userSettings) {
+        await updateDoc(settingsRef, {
+          displayName: input.displayName,
+          businessPhone: input.businessPhone,
+          defaultLocation: input.defaultLocation,
+          language: input.language,
+          displayCurrency: input.displayCurrency,
+          exchangeRate: input.exchangeRate,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await setDoc(settingsRef, {
+          displayName: input.displayName,
+          businessPhone: input.businessPhone,
+          defaultLocation: input.defaultLocation,
+          language: input.language,
+          displayCurrency: input.displayCurrency,
+          exchangeRate: input.exchangeRate,
+          ownerId: user.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    } catch (error) {
+      handleFirestoreError(
+        error,
+        userSettings ? OperationType.UPDATE : OperationType.CREATE,
+        docPath
+      );
+    }
   };
 
   const handleSaveContact = async (input: ContactInput, editingId?: string) => {
@@ -419,42 +545,15 @@ export default function App() {
     );
   };
 
-  const handleExportSalesExcel = (rowsToExport: SaleRecord[]) => {
-    if (rowsToExport.length === 0) return;
-    const header = t.sales.excelHeaders;
-    const rows = rowsToExport.map((s) => [
-      s.saleDate,
-      s.productName,
-      s.quantity,
-      s.unitPrice,
-      s.totalAmount,
-      s.customerName,
-      s.location,
-      s.category,
-      s.notes,
-    ]);
-    const sheetData = [header, ...rows];
-    const worksheet = XLSX.utils.aoa_to_sheet(sheetData);
-    worksheet['!cols'] = header.map((colTitle, colIndex) => {
-      const maxLen = sheetData.reduce((acc, row) => {
-        const val = String(row[colIndex] ?? '');
-        return Math.max(acc, val.length);
-      }, colTitle.length);
-      return { wch: Math.min(Math.max(maxLen + 4, 14), 40) };
-    });
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, t.sales.excelSheetName);
-    XLSX.writeFile(
-      workbook,
-      `fieldbook-product-sales-${new Date().toISOString().slice(0, 10)}.xlsx`
-    );
+  const handleExportSalesExcel = (rowsToExport: SaleRecord[], rate = 4100) => {
+    exportSalesExcel(rowsToExport, rate, t);
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col overflow-x-hidden">
       {/* 3-Zone Top Bar Contract */}
       <header className="bg-white border-b border-slate-200">
-        <div className="max-w-[1320px] mx-auto px-6 h-16 flex items-center justify-between gap-8">
+        <div className="max-w-[1320px] mx-auto px-3.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-4 sm:gap-8">
           <a
             href="#/add"
             onClick={(e) => {
@@ -507,16 +606,34 @@ export default function App() {
             </button>
           </nav>
 
-          <div className="flex items-center shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             {user ? (
-              <button
-                type="button"
-                onClick={handleFocusAdd}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
-              >
-                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                {t.nav.newContact}
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => navigateTo('settings')}
+                  aria-label={t.nav.settings}
+                  title={t.nav.settings}
+                  className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${
+                    activePage === 'settings'
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
+                  }`}
+                >
+                  <Settings className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span className="hidden sm:inline max-w-[120px] truncate">
+                    {userSettings?.displayName || user.displayName || t.nav.settings}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleFocusAdd}
+                  className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 text-xs font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                >
+                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                  {t.nav.newContact}
+                </button>
+              </>
             ) : (
               <button
                 type="button"
@@ -532,21 +649,21 @@ export default function App() {
       </header>
 
       {/* Main Workspace */}
-      <main id="top" className="flex-1 max-w-[1320px] w-full mx-auto px-6 py-6 space-y-6">
+      <main id="top" className="flex-1 max-w-[1320px] w-full mx-auto px-3.5 sm:px-6 py-4 sm:py-6 space-y-5 sm:space-y-6">
         {/* Workspace Toolbar: Page Switcher + Language Switcher */}
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 sm:gap-4">
           {user ? (
             <div
               role="tablist"
               aria-label="Workspace pages"
-              className="inline-flex flex-wrap items-center gap-1 p-1 bg-white border border-slate-200 rounded-lg"
+              className="grid grid-cols-2 sm:inline-flex sm:flex-wrap items-center gap-1 p-1 bg-white border border-slate-200 rounded-lg w-full sm:w-auto"
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={activePage === 'add'}
                 onClick={() => navigateTo('add')}
-                className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
+                className={`px-2 sm:px-3.5 py-2 sm:py-1.5 text-xs font-medium rounded-md transition-colors text-center truncate sm:whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
                   activePage === 'add'
                     ? 'bg-blue-700 text-white'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
@@ -559,67 +676,82 @@ export default function App() {
                 role="tab"
                 aria-selected={activePage === 'directory'}
                 onClick={() => navigateTo('directory')}
-                className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
+                className={`px-2 sm:px-3.5 py-2 sm:py-1.5 text-xs font-medium rounded-md transition-colors text-center truncate sm:whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
                   activePage === 'directory'
                     ? 'bg-blue-700 text-white'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                 }`}
               >
                 {t.pages.directoryTab}{' '}
-                <span className="font-mono tabular-nums ml-1">({contacts.length})</span>
+                <span className="font-mono tabular-nums ml-0.5 sm:ml-1">({contacts.length})</span>
               </button>
               <button
                 type="button"
                 role="tab"
                 aria-selected={activePage === 'dashboard'}
                 onClick={() => navigateTo('dashboard')}
-                className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
+                className={`px-2 sm:px-3.5 py-2 sm:py-1.5 text-xs font-medium rounded-md transition-colors text-center truncate sm:whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
                   activePage === 'dashboard'
                     ? 'bg-blue-700 text-white'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                 }`}
               >
                 {t.pages.dashboardTab}{' '}
-                <span className="font-mono tabular-nums ml-1">({sales.length})</span>
+                <span className="font-mono tabular-nums ml-0.5 sm:ml-1">({sales.length})</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activePage === 'settings'}
+                onClick={() => navigateTo('settings')}
+                className={`px-2 sm:px-3.5 py-2 sm:py-1.5 text-xs font-medium rounded-md transition-colors text-center truncate sm:whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
+                  activePage === 'settings'
+                    ? 'bg-blue-700 text-white'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                }`}
+              >
+                {t.pages.settingsTab}
               </button>
             </div>
           ) : (
-            <div />
+            <div className="hidden sm:block" />
           )}
 
           <div
             role="group"
             aria-label={t.language.label}
-            className="inline-flex items-center gap-1 p-1 bg-white border border-slate-200 rounded-lg"
+            className="flex sm:inline-flex items-center justify-between sm:justify-start gap-1 p-1 bg-white border border-slate-200 rounded-lg w-full sm:w-auto"
           >
             <span className="inline-flex items-center gap-1.5 px-2.5 text-xs font-medium text-slate-500 whitespace-nowrap shrink-0">
               <Globe className="w-3.5 h-3.5" aria-hidden="true" />
               {t.language.label}
             </span>
-            <button
-              type="button"
-              onClick={() => setLang('en')}
-              aria-pressed={lang === 'en'}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
-                lang === 'en'
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-              }`}
-            >
-              {t.language.english}
-            </button>
-            <button
-              type="button"
-              onClick={() => setLang('km')}
-              aria-pressed={lang === 'km'}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
-                lang === 'km'
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-              }`}
-            >
-              {t.language.khmer}
-            </button>
+            <div className="inline-flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setLang('en')}
+                aria-pressed={lang === 'en'}
+                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
+                  lang === 'en'
+                    ? 'bg-slate-900 text-white'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                }`}
+              >
+                {t.language.english}
+              </button>
+              <button
+                type="button"
+                onClick={() => setLang('km')}
+                aria-pressed={lang === 'km'}
+                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
+                  lang === 'km'
+                    ? 'bg-slate-900 text-white'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                }`}
+              >
+                {t.language.khmer}
+              </button>
+            </div>
           </div>
         </div>
 
@@ -628,9 +760,9 @@ export default function App() {
             <p className="text-sm text-slate-500">{t.auth.initializing}</p>
           </div>
         ) : !user ? (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 items-stretch">
             {/* Left Sign-In Hero */}
-            <div className="lg:col-span-6 bg-white border border-slate-200 rounded-xl p-8 sm:p-10 flex flex-col justify-between">
+            <div className="lg:col-span-6 bg-white border border-slate-200 rounded-xl p-5 sm:p-10 flex flex-col justify-between">
               <div className="space-y-4">
                 <p className="text-xs font-medium text-blue-700 tracking-wide">
                   {t.auth.eyebrow}
@@ -661,7 +793,7 @@ export default function App() {
             </div>
 
             {/* Right Structured Schema Overview */}
-            <div className="lg:col-span-6 bg-white border border-slate-200 rounded-xl p-8 sm:p-10 flex flex-col justify-between">
+            <div className="lg:col-span-6 bg-white border border-slate-200 rounded-xl p-5 sm:p-10 flex flex-col justify-between">
               <div>
                 <h2 className="text-base font-semibold text-slate-900">
                   {t.auth.schemaTitle}
@@ -721,7 +853,7 @@ export default function App() {
           </div>
         ) : activePage === 'add' ? (
           /* Page 1: Dedicated Add / Edit Contact Page */
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 items-start">
             <div className="lg:col-span-7">
               <ContactForm
                 t={t}
@@ -729,6 +861,7 @@ export default function App() {
                 existingCategories={existingCategories}
                 existingLocations={existingLocations}
                 existingItems={existingItems}
+                defaultLocation={userSettings?.defaultLocation ?? ''}
                 onSave={handleSaveContact}
                 onCancelEdit={handleCancelEdit}
                 nameInputRef={nameInputRef}
@@ -737,7 +870,7 @@ export default function App() {
 
             <aside className="lg:col-span-5 space-y-4">
               {/* Directory Overview & Link to Dedicated Directory Page */}
-              <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
+              <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-6 space-y-5">
                 <div>
                   <h2 className="text-base font-semibold text-slate-900">
                     {t.pages.overviewTitle}
@@ -808,18 +941,28 @@ export default function App() {
               <div className="bg-white border border-slate-200 rounded-xl px-5 py-4 flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-xs font-medium text-slate-900 truncate">
-                    {user.displayName || t.auth.signedInFallback}
+                    {userSettings?.displayName || user.displayName || t.auth.signedInFallback}
                   </p>
                   <p className="text-xs text-slate-500 truncate">{user.email}</p>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleSignOut}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
-                >
-                  <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-                  {t.auth.signOut}
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => navigateTo('settings')}
+                    aria-label={t.nav.settings}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <Settings className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                  >
+                    <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                    {t.auth.signOut}
+                  </button>
+                </div>
               </div>
             </aside>
           </div>
@@ -842,7 +985,7 @@ export default function App() {
             onExportExcel={handleExportExcel}
             searchInputRef={searchInputRef}
           />
-        ) : (
+        ) : activePage === 'dashboard' ? (
           /* Page 3: Total Product Sales Dashboard */
           <SalesDashboard
             t={t}
@@ -852,9 +995,30 @@ export default function App() {
             loading={loadingSales}
             existingCategories={existingCategories}
             existingLocations={existingLocations}
+            defaultLocation={userSettings?.defaultLocation ?? ''}
+            businessName={userSettings?.displayName || user.displayName || ''}
+            syncedDisplayCurrency={userSettings?.displayCurrency}
+            syncedExchangeRate={userSettings?.exchangeRate}
             onSaveSale={handleSaveSale}
             onDeleteSale={handleDeleteSale}
             onExportSalesExcel={handleExportSalesExcel}
+          />
+        ) : (
+          /* Page 4: User Account Settings */
+          <AccountSettings
+            user={user}
+            t={t}
+            lang={lang}
+            settings={userSettings}
+            loading={loadingSettings}
+            contactsCount={contacts.length}
+            salesCount={sales.length}
+            existingLocations={existingLocations}
+            currentDisplayCurrency={userSettings?.displayCurrency ?? 'KHR'}
+            currentExchangeRate={userSettings?.exchangeRate ?? 4100}
+            onSaveSettings={handleSaveUserSettings}
+            onSwitchAccount={handleSwitchAccount}
+            onSignOut={handleSignOut}
           />
         )}
       </main>

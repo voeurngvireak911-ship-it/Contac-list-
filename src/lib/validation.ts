@@ -71,6 +71,34 @@ export interface SaleValidationErrors {
   notes?: string;
 }
 
+export interface UserSettingRecord {
+  displayName: string;
+  businessPhone: string;
+  defaultLocation: string;
+  language: 'en' | 'km';
+  displayCurrency: 'KHR' | 'USD';
+  exchangeRate: number;
+  ownerId: string;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface UserSettingInput {
+  displayName: string;
+  businessPhone: string;
+  defaultLocation: string;
+  language: 'en' | 'km';
+  displayCurrency: 'KHR' | 'USD';
+  exchangeRate: number;
+}
+
+export interface UserSettingValidationErrors {
+  displayName?: string;
+  businessPhone?: string;
+  defaultLocation?: string;
+  exchangeRate?: string;
+}
+
 // Synchronized verbatim with firebase-blueprint.json and firestore.rules
 export const CONTACT_LIMITS = {
   NAME_MIN: 1,
@@ -100,6 +128,16 @@ export const SALE_LIMITS = {
   CATEGORY_MAX: 48,
   DATE_PATTERN: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
   NOTES_MAX: 300,
+} as const;
+
+export const USER_SETTING_LIMITS = {
+  DISPLAY_NAME_MIN: 1,
+  DISPLAY_NAME_MAX: 100,
+  PHONE_MAX: 32,
+  PHONE_PATTERN: /^(|[0-9+()\-\s.]{3,32})$/,
+  LOCATION_MAX: 160,
+  EXCHANGE_RATE_MIN: 100,
+  EXCHANGE_RATE_MAX: 100000,
 } as const;
 
 export const PRESET_CATEGORIES = ['Client'] as const;
@@ -257,6 +295,60 @@ export function validateSaleInput(
 
   if (notes.length > SALE_LIMITS.NOTES_MAX) {
     errors.notes = messages.notesMax(SALE_LIMITS.NOTES_MAX);
+  }
+
+  return errors;
+}
+
+export function sanitizeUserSettingInput(input: UserSettingInput): UserSettingInput {
+  const parsedRate = Number(input.exchangeRate);
+  const exchangeRate = Number.isFinite(parsedRate)
+    ? Math.max(
+        USER_SETTING_LIMITS.EXCHANGE_RATE_MIN,
+        Math.min(USER_SETTING_LIMITS.EXCHANGE_RATE_MAX, Math.round(parsedRate))
+      )
+    : 4100;
+
+  return {
+    displayName: input.displayName.trim().slice(0, USER_SETTING_LIMITS.DISPLAY_NAME_MAX),
+    businessPhone: input.businessPhone.trim().slice(0, USER_SETTING_LIMITS.PHONE_MAX),
+    defaultLocation: input.defaultLocation.trim().slice(0, USER_SETTING_LIMITS.LOCATION_MAX),
+    language: input.language === 'km' ? 'km' : 'en',
+    displayCurrency: input.displayCurrency === 'USD' ? 'USD' : 'KHR',
+    exchangeRate,
+  };
+}
+
+export function validateUserSettingInput(
+  input: UserSettingInput,
+  messages: Translations['settingsValidation'] = TRANSLATIONS.en.settingsValidation
+): UserSettingValidationErrors {
+  const errors: UserSettingValidationErrors = {};
+  const name = input.displayName.trim();
+  const phone = input.businessPhone.trim();
+  const loc = input.defaultLocation.trim();
+  const rate = Number(input.exchangeRate);
+
+  if (name.length < USER_SETTING_LIMITS.DISPLAY_NAME_MIN) {
+    errors.displayName = messages.displayNameRequired;
+  } else if (name.length > USER_SETTING_LIMITS.DISPLAY_NAME_MAX) {
+    errors.displayName = messages.displayNameMax(USER_SETTING_LIMITS.DISPLAY_NAME_MAX);
+  }
+
+  if (phone.length > USER_SETTING_LIMITS.PHONE_MAX || !USER_SETTING_LIMITS.PHONE_PATTERN.test(phone)) {
+    errors.businessPhone = messages.phoneInvalid;
+  }
+
+  if (loc.length > USER_SETTING_LIMITS.LOCATION_MAX) {
+    errors.defaultLocation = messages.locationMax(USER_SETTING_LIMITS.LOCATION_MAX);
+  }
+
+  if (
+    !Number.isFinite(rate) ||
+    rate < USER_SETTING_LIMITS.EXCHANGE_RATE_MIN ||
+    rate > USER_SETTING_LIMITS.EXCHANGE_RATE_MAX
+  ) {
+    errors.exchangeRate = messages.exchangeRateInvalid;
   }
 
   return errors;

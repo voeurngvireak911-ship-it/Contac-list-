@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeftRight,
@@ -6,6 +6,7 @@ import {
   Check,
   DollarSign,
   Download,
+  FileText,
   MapPin,
   Package,
   Pencil,
@@ -15,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { Language, Translations } from '../lib/i18n';
+import { exportSalesPdf } from '../lib/salesReportExport';
 import {
   ContactRecord,
   SALE_LIMITS,
@@ -34,16 +36,31 @@ interface SalesDashboardProps {
   loading: boolean;
   existingCategories: string[];
   existingLocations: string[];
+  defaultLocation?: string;
+  businessName?: string;
+  syncedDisplayCurrency?: 'KHR' | 'USD';
+  syncedExchangeRate?: number;
   onSaveSale: (input: SaleInput & { totalAmount: number }, editingId?: string) => Promise<void>;
   onDeleteSale: (id: string) => Promise<void>;
-  onExportSalesExcel: (rows: SaleRecord[]) => void;
+  onExportSalesExcel: (rows: SaleRecord[], exchangeRate?: number) => void;
 }
 
 type DateFilter = 'all' | 'month' | 'today';
 type PriceCurrency = 'USD' | 'KHR';
 
 const KHR_RATE_STORAGE_KEY = 'fieldbook_khr_rate';
+const DISPLAY_CURRENCY_STORAGE_KEY = 'fieldbook_display_currency';
 const DEFAULT_KHR_RATE = 4100;
+
+function getInitialDisplayCurrency(): PriceCurrency {
+  try {
+    const saved = localStorage.getItem(DISPLAY_CURRENCY_STORAGE_KEY);
+    if (saved === 'USD' || saved === 'KHR') return saved;
+  } catch {
+    // Ignore storage errors
+  }
+  return 'KHR';
+}
 
 function getInitialExchangeRate(): number {
   try {
@@ -89,6 +106,10 @@ export function SalesDashboard({
   loading,
   existingCategories,
   existingLocations,
+  defaultLocation = '',
+  businessName = '',
+  syncedDisplayCurrency,
+  syncedExchangeRate,
   onSaveSale,
   onDeleteSale,
   onExportSalesExcel,
@@ -101,13 +122,18 @@ export function SalesDashboard({
   const [productName, setProductName] = useState('');
   const [quantity, setQuantity] = useState<string>('1');
   const [unitPrice, setUnitPrice] = useState<string>('0');
-  const [priceCurrency, setPriceCurrency] = useState<PriceCurrency>('USD');
-  const [exchangeRate, setExchangeRate] = useState<number>(getInitialExchangeRate);
+  const [priceCurrency, setPriceCurrency] = useState<PriceCurrency>('KHR');
+  const [displayCurrency, setDisplayCurrency] = useState<PriceCurrency>(
+    () => syncedDisplayCurrency ?? getInitialDisplayCurrency()
+  );
+  const [exchangeRate, setExchangeRate] = useState<number>(
+    () => syncedExchangeRate ?? getInitialExchangeRate()
+  );
   const [exchangeRateInput, setExchangeRateInput] = useState<string>(() =>
-    String(getInitialExchangeRate())
+    String(syncedExchangeRate ?? getInitialExchangeRate())
   );
   const [customerName, setCustomerName] = useState('');
-  const [location, setLocation] = useState('');
+  const [location, setLocation] = useState(defaultLocation);
   const [category, setCategory] = useState<string>(t.form.presetCategories[0]);
   const [saleDate, setSaleDate] = useState<string>(todayIso);
   const [notes, setNotes] = useState('');
@@ -122,6 +148,31 @@ export function SalesDashboard({
   const [categoryFilter, setCategoryFilter] = useState<string>('All');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+
+  useEffect(() => {
+    if (syncedDisplayCurrency) {
+      setDisplayCurrency(syncedDisplayCurrency);
+    }
+  }, [syncedDisplayCurrency]);
+
+  useEffect(() => {
+    if (
+      typeof syncedExchangeRate === 'number' &&
+      Number.isFinite(syncedExchangeRate) &&
+      syncedExchangeRate >= 100 &&
+      syncedExchangeRate <= 100000
+    ) {
+      setExchangeRate(syncedExchangeRate);
+      setExchangeRateInput(String(syncedExchangeRate));
+    }
+  }, [syncedExchangeRate]);
+
+  useEffect(() => {
+    if (!editingSale && defaultLocation && !location) {
+      setLocation(defaultLocation);
+    }
+  }, [defaultLocation, editingSale, location]);
 
   const locationOptions = useMemo(() => {
     const base = [
@@ -182,6 +233,45 @@ export function SalesDashboard({
     if (errors.unitPrice) setErrors((p) => ({ ...p, unitPrice: undefined }));
   };
 
+  const handleDisplayCurrencyChange = (nextCurrency: PriceCurrency) => {
+    setDisplayCurrency(nextCurrency);
+    try {
+      localStorage.setItem(DISPLAY_CURRENCY_STORAGE_KEY, nextCurrency);
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
+  const formatPrimary = (usd: number) =>
+    displayCurrency === 'KHR' ? formatKhr(usd, exchangeRate) : formatUsd(usd);
+  const formatSecondary = (usd: number) =>
+    displayCurrency === 'KHR' ? formatUsd(usd) : formatKhr(usd, exchangeRate);
+
+  const handleDownloadPdf = async () => {
+    if (filteredSales.length === 0 || isExportingPdf) return;
+    setIsExportingPdf(true);
+    try {
+      const dateLabel =
+        dateFilter === 'today'
+          ? t.sales.filterToday
+          : dateFilter === 'month'
+            ? t.sales.filterThisMonth
+            : t.sales.filterAllTime;
+      const locLabel =
+        locationFilter === 'All' ? t.sales.allLocations : locationFilter;
+      const catLabel =
+        categoryFilter === 'All' ? t.sales.allCategories : categoryFilter;
+      await exportSalesPdf(
+        filteredSales,
+        exchangeRate,
+        `${dateLabel} · ${locLabel} · ${catLabel}`,
+        businessName
+      );
+    } finally {
+      setIsExportingPdf(false);
+    }
+  };
+
   const resetForm = () => {
     setEditingSale(null);
     setSelectedContactId('');
@@ -189,7 +279,7 @@ export function SalesDashboard({
     setQuantity('1');
     setUnitPrice('0');
     setCustomerName('');
-    setLocation('');
+    setLocation(defaultLocation);
     setCategory(t.form.presetCategories[0]);
     setSaleDate(todayIso);
     setNotes('');
@@ -351,58 +441,105 @@ export function SalesDashboard({
       {/* KPI Summary Strip */}
       <section
         aria-label="Sales key metrics"
-        className="bg-white border border-slate-200 rounded-xl px-6 py-5 flex flex-wrap items-center justify-between gap-6"
+        className="bg-white border border-slate-200 rounded-xl px-4 sm:px-6 py-4 sm:py-5 flex flex-col lg:flex-row lg:items-center justify-between gap-5 lg:gap-6"
       >
-        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-6 sm:gap-8 flex-1">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-start sm:items-center gap-4 sm:gap-8 flex-1">
           <div>
-            <p className="text-xs font-medium text-slate-500">{t.sales.kpiRevenue}</p>
-            <p className="text-2xl font-semibold text-slate-900 font-mono tabular-nums mt-0.5">
-              {formatUsd(kpis.totalRevenue)}
+            <p className="text-xs font-medium text-slate-500">
+              {t.sales.kpiRevenue} ({displayCurrency === 'KHR' ? '៛' : '$'})
+            </p>
+            <p className="text-xl sm:text-2xl font-semibold text-slate-900 font-mono tabular-nums mt-0.5">
+              {formatPrimary(kpis.totalRevenue)}
             </p>
             <p className="text-xs font-medium text-blue-600 font-mono tabular-nums">
-              ≈ {formatKhr(kpis.totalRevenue, exchangeRate)}
+              ≈ {formatSecondary(kpis.totalRevenue)}
             </p>
           </div>
           <div className="h-9 w-px bg-slate-200 hidden sm:block" aria-hidden="true" />
           <div>
             <p className="text-xs font-medium text-slate-500">{t.sales.kpiUnits}</p>
-            <p className="text-2xl font-semibold text-slate-900 font-mono tabular-nums mt-0.5">
+            <p className="text-xl sm:text-2xl font-semibold text-slate-900 font-mono tabular-nums mt-0.5">
               {kpis.totalUnits.toLocaleString()}
             </p>
           </div>
           <div className="h-9 w-px bg-slate-200 hidden sm:block" aria-hidden="true" />
           <div>
             <p className="text-xs font-medium text-slate-500">{t.sales.kpiOrders}</p>
-            <p className="text-2xl font-semibold text-slate-900 font-mono tabular-nums mt-0.5">
+            <p className="text-xl sm:text-2xl font-semibold text-slate-900 font-mono tabular-nums mt-0.5">
               {kpis.orders.toLocaleString()}
             </p>
           </div>
           <div className="h-9 w-px bg-slate-200 hidden sm:block" aria-hidden="true" />
           <div>
             <p className="text-xs font-medium text-slate-500">{t.sales.kpiAverage}</p>
-            <p className="text-2xl font-semibold text-slate-900 font-mono tabular-nums mt-0.5">
-              {formatUsd(kpis.avgOrder)}
+            <p className="text-xl sm:text-2xl font-semibold text-slate-900 font-mono tabular-nums mt-0.5">
+              {formatPrimary(kpis.avgOrder)}
             </p>
             <p className="text-xs font-medium text-blue-600 font-mono tabular-nums">
-              ≈ {formatKhr(kpis.avgOrder, exchangeRate)}
+              ≈ {formatSecondary(kpis.avgOrder)}
             </p>
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => onExportSalesExcel(filteredSales)}
-          disabled={filteredSales.length === 0}
-          className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
-        >
-          <Download className="w-4 h-4" aria-hidden="true" />
-          {t.sales.exportExcel}
-        </button>
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
+          <div
+            role="group"
+            aria-label={t.sales.displayCurrencyLabel}
+            className="grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-lg"
+          >
+            <button
+              type="button"
+              onClick={() => handleDisplayCurrencyChange('KHR')}
+              aria-pressed={displayCurrency === 'KHR'}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                displayCurrency === 'KHR'
+                  ? 'bg-blue-700 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {t.sales.currencyKhr}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleDisplayCurrencyChange('USD')}
+              aria-pressed={displayCurrency === 'USD'}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                displayCurrency === 'USD'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {t.sales.currencyUsd}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 sm:inline-flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleDownloadPdf}
+              disabled={filteredSales.length === 0 || isExportingPdf}
+              className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 sm:py-2 text-sm font-medium text-white bg-slate-900 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+            >
+              <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{isExportingPdf ? t.sales.exportingPdf : t.sales.exportPdf}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onExportSalesExcel(filteredSales, exchangeRate)}
+              disabled={filteredSales.length === 0}
+              className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 sm:py-2 text-sm font-medium text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+            >
+              <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{t.sales.exportExcel}</span>
+            </button>
+          </div>
+        </div>
       </section>
 
       {/* Shared Filter Bar */}
-      <div className="bg-white border border-slate-200 rounded-xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-4">
-        <div className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+      <div className="bg-white border border-slate-200 rounded-xl px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 sm:gap-4">
+        <div className="grid grid-cols-3 sm:inline-flex items-center gap-1 p-1 bg-slate-100 rounded-lg w-full sm:w-auto">
           {(
             [
               ['all', t.sales.filterAllTime],
@@ -414,7 +551,7 @@ export function SalesDashboard({
               key={key}
               type="button"
               onClick={() => setDateFilter(key)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+              className={`px-2 sm:px-3 py-1.5 text-xs font-medium rounded-md transition-colors text-center whitespace-nowrap shrink-0 ${
                 dateFilter === key
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -425,12 +562,12 @@ export function SalesDashboard({
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 w-full sm:w-auto">
           <select
             value={locationFilter}
             onChange={(e) => setLocationFilter(e.target.value)}
             aria-label={t.sales.locationLabel}
-            className="h-9 px-2.5 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700"
+            className="w-full sm:w-auto h-9 px-2.5 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700"
           >
             <option value="All">{t.sales.allLocations}</option>
             {distinctSaleLocations.map((loc) => (
@@ -444,7 +581,7 @@ export function SalesDashboard({
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
             aria-label={t.sales.categoryLabel}
-            className="h-9 px-2.5 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700"
+            className="w-full sm:w-auto h-9 px-2.5 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700"
           >
             <option value="All">{t.sales.allCategories}</option>
             {distinctSaleCategories.map((cat) => (
@@ -458,15 +595,20 @@ export function SalesDashboard({
 
       {/* Circle % Donut Chart Breakdown */}
       {!loading && filteredSales.length > 0 && (
-        <SalesDonutChart sales={filteredSales} t={t} exchangeRate={exchangeRate} />
+        <SalesDonutChart
+          sales={filteredSales}
+          t={t}
+          exchangeRate={exchangeRate}
+          displayCurrency={displayCurrency}
+        />
       )}
 
       {/* Main 2-Column Split: Record Sale Form + Tables */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
         {/* Left Column: Record Product Sale Form */}
         <section
           aria-labelledby="sale-form-heading"
-          className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-6"
+          className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-4 sm:p-6"
         >
           <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100">
             <div>
@@ -579,7 +721,7 @@ export function SalesDashboard({
             </div>
 
             {/* Quantity + Unit Price */}
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-3">
               <div>
                 <label
                   htmlFor="sale-quantity"
@@ -737,10 +879,15 @@ export function SalesDashboard({
                 </span>
                 <div className="text-right">
                   <div className="text-base font-semibold font-mono tabular-nums text-slate-900">
-                    {formatUsd(computedPreview.usdTotal)}
+                    {displayCurrency === 'KHR'
+                      ? `${computedPreview.khrTotal.toLocaleString('en-US')} ៛`
+                      : formatUsd(computedPreview.usdTotal)}
                   </div>
                   <div className="text-xs font-medium font-mono tabular-nums text-blue-600">
-                    ≈ {computedPreview.khrTotal.toLocaleString('en-US')} ៛
+                    ≈{' '}
+                    {displayCurrency === 'KHR'
+                      ? formatUsd(computedPreview.usdTotal)
+                      : `${computedPreview.khrTotal.toLocaleString('en-US')} ៛`}
                   </div>
                 </div>
               </div>
@@ -996,9 +1143,9 @@ export function SalesDashboard({
             </div>
           ) : (
             <>
-              {/* Top Sold Products Table */}
+              {/* Top Sold Products Table / Mobile Cards */}
               <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-                <div className="px-5 py-4 border-b border-slate-200">
+                <div className="px-4 sm:px-5 py-4 border-b border-slate-200">
                   <h3 className="text-base font-semibold text-slate-900">
                     {t.sales.productBreakdownTitle}
                   </h3>
@@ -1006,7 +1153,52 @@ export function SalesDashboard({
                     {t.sales.productBreakdownSubtitle}
                   </p>
                 </div>
-                <div className="overflow-x-auto">
+
+                {/* Mobile Product Cards */}
+                <div className="md:hidden divide-y divide-slate-200">
+                  {productBreakdown.map((item) => {
+                    const sharePct =
+                      kpis.totalRevenue > 0
+                        ? (item.revenue / kpis.totalRevenue) * 100
+                        : (item.units / Math.max(kpis.totalUnits, 1)) * 100;
+                    return (
+                      <div key={item.productName} className="p-4 space-y-2">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-slate-900 truncate">
+                              {item.productName}
+                            </p>
+                            <p className="text-xs text-slate-500 font-mono tabular-nums mt-0.5">
+                              {item.orders} {t.sales.ordersWord} · {item.units.toLocaleString()}{' '}
+                              {t.sales.unitsWord}
+                            </p>
+                          </div>
+                          <div className="text-right shrink-0 font-mono tabular-nums">
+                            <div className="text-sm font-semibold text-slate-900">
+                              {formatPrimary(item.revenue)}
+                            </div>
+                            <div className="text-[11px] text-blue-600">
+                              ≈ {formatSecondary(item.revenue)}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-blue-700 rounded-full"
+                              style={{ width: `${Math.max(4, Math.min(100, sharePct))}%` }}
+                            />
+                          </div>
+                          <span className="text-xs font-mono tabular-nums text-slate-600 w-10 text-right">
+                            {sharePct.toFixed(0)}%
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="hidden md:block overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
@@ -1059,10 +1251,10 @@ export function SalesDashboard({
                             </td>
                             <td className="py-3 pl-4 pr-5 text-right font-mono tabular-nums">
                               <div className="font-semibold text-slate-900">
-                                {formatUsd(item.revenue)}
+                                {formatPrimary(item.revenue)}
                               </div>
                               <div className="text-[11px] text-slate-500">
-                                ≈ {formatKhr(item.revenue, exchangeRate)}
+                                ≈ {formatSecondary(item.revenue)}
                               </div>
                             </td>
                           </tr>
@@ -1073,14 +1265,100 @@ export function SalesDashboard({
                 </div>
               </div>
 
-              {/* Recent Sale Transactions Table */}
+              {/* Recent Sale Transactions Table / Mobile Cards */}
               <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-                <div className="px-5 py-4 border-b border-slate-200">
+                <div className="px-4 sm:px-5 py-4 border-b border-slate-200">
                   <h3 className="text-base font-semibold text-slate-900">
                     {t.sales.transactionsTitle}
                   </h3>
                 </div>
-                <div className="overflow-x-auto">
+
+                {/* Mobile Transaction Cards */}
+                <div className="md:hidden divide-y divide-slate-200">
+                  {filteredSales.map((sale) => {
+                    const isConfirming = confirmDeleteId === sale.id;
+                    const isDeleting = deletingId === sale.id;
+                    return (
+                      <div key={sale.id} className="p-4 space-y-2.5">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-slate-900 truncate">
+                              {sale.productName}
+                            </p>
+                            <p className="text-xs text-slate-500 mt-0.5">
+                              <span className="font-mono tabular-nums">{sale.saleDate}</span>
+                              <span aria-hidden="true"> · </span>
+                              <span>{sale.location}</span>
+                              {sale.customerName ? (
+                                <>
+                                  <span aria-hidden="true"> · </span>
+                                  <span>{sale.customerName}</span>
+                                </>
+                              ) : null}
+                            </p>
+                          </div>
+
+                          <div className="text-right shrink-0 font-mono tabular-nums">
+                            <div className="text-sm font-semibold text-slate-900">
+                              {formatPrimary(sale.totalAmount)}
+                            </div>
+                            <div className="text-[11px] text-blue-600">
+                              ≈ {formatSecondary(sale.totalAmount)}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-3 pt-1">
+                          <span className="text-xs font-mono tabular-nums text-slate-600">
+                            {sale.quantity} × {formatPrimary(sale.unitPrice)} ({sale.category})
+                          </span>
+
+                          {isConfirming ? (
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={isDeleting}
+                                onClick={() => handleConfirmDelete(sale.id)}
+                                className="px-2.5 py-1 text-xs font-medium text-white bg-red-600 hover:bg-red-700 rounded-md"
+                              >
+                                {isDeleting ? t.directory.deleting : t.directory.confirmDelete}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isDeleting}
+                                onClick={() => setConfirmDeleteId(null)}
+                                className="px-2.5 py-1 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-md"
+                              >
+                                {t.directory.cancelDelete}
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => handleStartEdit(sale)}
+                                aria-label={t.directory.editAria(sale.productName)}
+                                className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg"
+                              >
+                                <Pencil className="w-4 h-4" aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(sale.id)}
+                                aria-label={t.directory.deleteAria(sale.productName)}
+                                className="p-2 text-slate-500 hover:text-red-700 hover:bg-red-50 rounded-lg"
+                              >
+                                <Trash2 className="w-4 h-4" aria-hidden="true" />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="hidden md:block overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
@@ -1136,17 +1414,17 @@ export function SalesDashboard({
                               {sale.quantity}
                             </td>
                             <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-600">
-                              <div>{formatUsd(sale.unitPrice)}</div>
+                              <div>{formatPrimary(sale.unitPrice)}</div>
                               <div className="text-[11px] text-slate-400">
-                                ≈ {formatKhr(sale.unitPrice, exchangeRate)}
+                                ≈ {formatSecondary(sale.unitPrice)}
                               </div>
                             </td>
                             <td className="py-3 px-4 text-right font-mono tabular-nums">
                               <div className="font-semibold text-slate-900">
-                                {formatUsd(sale.totalAmount)}
+                                {formatPrimary(sale.totalAmount)}
                               </div>
                               <div className="text-[11px] text-slate-500">
-                                ≈ {formatKhr(sale.totalAmount, exchangeRate)}
+                                ≈ {formatSecondary(sale.totalAmount)}
                               </div>
                             </td>
                             <td className="py-3 pl-4 pr-5 text-right whitespace-nowrap">

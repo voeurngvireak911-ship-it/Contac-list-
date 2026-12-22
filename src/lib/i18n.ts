@@ -5,6 +5,7 @@ export interface Translations {
     directory: string;
     addContact: string;
     dashboard: string;
+    settings: string;
     categories: string;
     exportExcel: string;
     newContact: string;
@@ -163,6 +164,7 @@ export interface Translations {
     unitPriceLabelKhr: string;
     currencyUsd: string;
     currencyKhr: string;
+    displayCurrencyLabel: string;
     exchangeRateLabel: string;
     computedTotalLabel: string;
     customerLabel: string;
@@ -185,6 +187,8 @@ export interface Translations {
     allLocations: string;
     allCategories: string;
     exportExcel: string;
+    exportPdf: string;
+    exportingPdf: string;
     productBreakdownTitle: string;
     productBreakdownSubtitle: string;
     colProduct: string;
@@ -207,7 +211,19 @@ export interface Translations {
     filteredEmptyDesc: string;
     clearFilters: string;
     excelSheetName: string;
-    excelHeaders: [string, string, string, string, string, string, string, string, string];
+    excelHeaders: [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+    ];
     donutTitle: string;
     donutSubtitle: string;
     donutBadge: string;
@@ -244,11 +260,50 @@ export interface Translations {
     addTab: string;
     directoryTab: string;
     dashboardTab: string;
+    settingsTab: string;
     overviewTitle: string;
     overviewSubtitle: string;
     openDirectoryButton: string;
     recentTitle: string;
     backToDirectory: string;
+  };
+  settingsValidation: {
+    displayNameRequired: string;
+    displayNameMax: (max: number) => string;
+    phoneInvalid: string;
+    locationMax: (max: number) => string;
+    exchangeRateInvalid: string;
+  };
+  settings: {
+    title: string;
+    subtitle: string;
+    accountSectionTitle: string;
+    accountSectionSubtitle: string;
+    verifiedBadge: string;
+    switchAccountButton: string;
+    switchingAccount: string;
+    signOutButton: string;
+    profileSectionTitle: string;
+    profileSectionSubtitle: string;
+    displayNameLabel: string;
+    displayNamePlaceholder: string;
+    businessPhoneLabel: string;
+    businessPhonePlaceholder: string;
+    defaultLocationLabel: string;
+    noDefaultLocation: string;
+    preferencesSectionTitle: string;
+    preferencesSectionSubtitle: string;
+    languageLabel: string;
+    currencyLabel: string;
+    exchangeRateLabel: string;
+    saveButton: string;
+    savingButton: string;
+    savedMessage: string;
+    resetDefaultsButton: string;
+    genericSaveError: string;
+    summaryCardTitle: string;
+    summaryContactsLabel: string;
+    summarySalesLabel: string;
   };
 }
 
@@ -258,6 +313,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       directory: 'Directory',
       addContact: 'Add Contact',
       dashboard: 'Sales Dashboard',
+      settings: 'Settings',
       categories: 'Categories',
       exportExcel: 'Export Excel',
       newContact: 'New Contact',
@@ -454,6 +510,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       unitPriceLabelKhr: 'Unit Price (៛)',
       currencyUsd: '$ USD',
       currencyKhr: '៛ KHR',
+      displayCurrencyLabel: 'Display Currency',
       exchangeRateLabel: 'Exchange Rate ($1 =)',
       computedTotalLabel: 'Total Sale Amount',
       customerLabel: 'Customer Name',
@@ -475,7 +532,9 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       filterToday: 'Today',
       allLocations: 'All Locations',
       allCategories: 'All Categories',
-      exportExcel: 'Export Sales Excel',
+      exportExcel: 'Download Excel',
+      exportPdf: 'Download PDF',
+      exportingPdf: 'Creating PDF...',
       productBreakdownTitle: 'Total Sales by Product',
       productBreakdownSubtitle: 'Ranked by total sales revenue across matching records.',
       colProduct: 'Product',
@@ -503,8 +562,10 @@ export const TRANSLATIONS: Record<Language, Translations> = {
         'Date',
         'Product',
         'Quantity',
-        'Unit Price',
-        'Total Amount',
+        'Unit Price ($)',
+        'Total Amount ($)',
+        'Unit Price (៛)',
+        'Total Amount (៛)',
         'Customer',
         'Location',
         'Category',
@@ -546,11 +607,50 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       addTab: 'Add Contact',
       directoryTab: 'Contact Directory',
       dashboardTab: 'Sales Dashboard',
+      settingsTab: 'Settings',
       overviewTitle: 'Directory Summary',
       overviewSubtitle: 'View, search, filter, and manage all saved contacts on the directory page.',
       openDirectoryButton: 'Open Contact Directory',
       recentTitle: 'Recently Saved',
       backToDirectory: 'Back to Directory',
+    },
+    settingsValidation: {
+      displayNameRequired: 'Display name is required.',
+      displayNameMax: (max) => `Display name must be ${max} characters or fewer.`,
+      phoneInvalid: 'Enter a valid phone number (at least 3 digits) or leave blank.',
+      locationMax: (max) => `Default location must be ${max} characters or fewer.`,
+      exchangeRateInvalid: 'Exchange rate must be between 100 and 100,000 ៛.',
+    },
+    settings: {
+      title: 'Account Settings',
+      subtitle: 'Manage your Google account, business display info, default province, language, and currency preferences.',
+      accountSectionTitle: 'Google Account & Session',
+      accountSectionSubtitle: 'Your contacts, sales, and settings are privately synced to this account.',
+      verifiedBadge: 'Verified Google Account',
+      switchAccountButton: 'Switch Google Account',
+      switchingAccount: 'Switching account...',
+      signOutButton: 'Sign Out',
+      profileSectionTitle: 'Profile & Defaults',
+      profileSectionSubtitle: 'Used on exported sales reports and prefilled in new contact and sale forms.',
+      displayNameLabel: 'Display / Business Name',
+      displayNamePlaceholder: 'e.g. Dara Agro Supply',
+      businessPhoneLabel: 'Business Phone',
+      businessPhonePlaceholder: 'e.g. +855 12 345 678',
+      defaultLocationLabel: 'Default Province / Location',
+      noDefaultLocation: 'No default province',
+      preferencesSectionTitle: 'Language & Money Exchange',
+      preferencesSectionSubtitle: 'Sync your preferred language, default sales currency, and USD to KHR rate.',
+      languageLabel: 'Interface Language',
+      currencyLabel: 'Default Sales Currency',
+      exchangeRateLabel: 'Exchange Rate ($1 = ៛)',
+      saveButton: 'Save Account Settings',
+      savingButton: 'Saving...',
+      savedMessage: 'Account settings saved and synced.',
+      resetDefaultsButton: 'Reset Defaults',
+      genericSaveError: 'Unable to save account settings. Please try again.',
+      summaryCardTitle: 'Account Overview',
+      summaryContactsLabel: 'Saved Contacts',
+      summarySalesLabel: 'Recorded Sales',
     },
   },
   km: {
@@ -558,6 +658,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       directory: 'បញ្ជីទំនាក់ទំនង',
       addContact: 'បន្ថែមទំនាក់ទំនង',
       dashboard: 'ផ្ទាំងលក់ផលិតផល',
+      settings: 'ការកំណត់',
       categories: 'ប្រភេទ',
       exportExcel: 'នាំចេញ Excel',
       newContact: 'ទំនាក់ទំនងថ្មី',
@@ -754,6 +855,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       unitPriceLabelKhr: 'តម្លៃឯកតា (៛)',
       currencyUsd: '$ ដុល្លារ',
       currencyKhr: '៛ រៀល',
+      displayCurrencyLabel: 'រូបិយប័ណ្ណបង្ហាញ',
       exchangeRateLabel: 'អត្រាប្តូរប្រាក់ ($1 =)',
       computedTotalLabel: 'ទឹកប្រាក់លក់សរុប',
       customerLabel: 'ឈ្មោះអតិថិជន',
@@ -775,7 +877,9 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       filterToday: 'ថ្ងៃនេះ',
       allLocations: 'ទីតាំងទាំងអស់',
       allCategories: 'ប្រភេទទាំងអស់',
-      exportExcel: 'នាំចេញ Excel ការលក់',
+      exportExcel: 'ទាញយក Excel',
+      exportPdf: 'ទាញយក PDF',
+      exportingPdf: 'កំពុងបង្កើត PDF...',
       productBreakdownTitle: 'ការលក់សរុបតាមផលិតផល',
       productBreakdownSubtitle: 'រៀបតាមចំណូលលក់សរុបនៃផលិតផលនីមួយៗ។',
       colProduct: 'ផលិតផល',
@@ -803,8 +907,10 @@ export const TRANSLATIONS: Record<Language, Translations> = {
         'កាលបរិច្ឆេទ',
         'ផលិតផល',
         'បរិមាណ',
-        'តម្លៃឯកតា',
-        'សរុប',
+        'តម្លៃឯកតា ($)',
+        'សរុប ($)',
+        'តម្លៃឯកតា (៛)',
+        'សរុប (៛)',
         'អតិថិជន',
         'ទីតាំង',
         'ប្រភេទ',
@@ -846,11 +952,50 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       addTab: 'បន្ថែមទំនាក់ទំនង',
       directoryTab: 'បញ្ជីទំនាក់ទំនង',
       dashboardTab: 'ផ្ទាំងលក់ផលិតផល',
+      settingsTab: 'ការកំណត់',
       overviewTitle: 'សង្ខេបបញ្ជីទំនាក់ទំនង',
       overviewSubtitle: 'មើល ស្វែងរក ត្រង និងគ្រប់គ្រងទំនាក់ទំនងទាំងអស់នៅលើទំព័របញ្ជីទំនាក់ទំនង។',
       openDirectoryButton: 'បើកទំព័របញ្ជីទំនាក់ទំនង',
       recentTitle: 'រក្សាទុកថ្មីៗ',
       backToDirectory: 'ត្រឡប់ទៅបញ្ជីទំនាក់ទំនង',
+    },
+    settingsValidation: {
+      displayNameRequired: 'សូមបញ្ចូលឈ្មោះបង្ហាញ ឬឈ្មោះអាជីវកម្ម។',
+      displayNameMax: (max) => `ឈ្មោះបង្ហាញមិនត្រូវលើសពី ${max} តួអក្សរទេ។`,
+      phoneInvalid: 'សូមបញ្ចូលលេខទូរស័ព្ទត្រឹមត្រូវ (យ៉ាងតិច ៣ ខ្ទង់) ឬទុកទទេ។',
+      locationMax: (max) => `ទីតាំងលំនាំដើមមិនត្រូវលើសពី ${max} តួអក្សរទេ។`,
+      exchangeRateInvalid: 'អត្រាប្តូរប្រាក់ត្រូវតែនៅចន្លោះ 100 ដល់ 100,000 ៛។',
+    },
+    settings: {
+      title: 'ការកំណត់គណនីអ្នកប្រើប្រាស់',
+      subtitle: 'គ្រប់គ្រងគណនី Google ឈ្មោះអាជីវកម្ម ខេត្តលំនាំដើម ភាសា និងរូបិយប័ណ្ណរបស់អ្នក។',
+      accountSectionTitle: 'គណនី Google និងការចូលប្រើ',
+      accountSectionSubtitle: 'ទំនាក់ទំនង ការលក់ និងការកំណត់របស់អ្នកត្រូវបានរក្សាទុកដោយសុវត្ថិភាពក្នុងគណនីនេះ។',
+      verifiedBadge: 'គណនី Google បានផ្ទៀងផ្ទាត់',
+      switchAccountButton: 'ប្តូរគណនី Google',
+      switchingAccount: 'កំពុងប្តូរគណនី...',
+      signOutButton: 'ចាកចេញ',
+      profileSectionTitle: 'ព័ត៌មានផ្ទាល់ខ្លួន និងតម្លៃលំនាំដើម',
+      profileSectionSubtitle: 'បង្ហាញលើរបាយការណ៍លក់ និងបំពេញជាមុនក្នុងទម្រង់ទំនាក់ទំនង និងការលក់ថ្មី។',
+      displayNameLabel: 'ឈ្មោះបង្ហាញ / ឈ្មោះអាជីវកម្ម',
+      displayNamePlaceholder: 'ឧ. ដារ៉ា កសិកម្ម',
+      businessPhoneLabel: 'លេខទូរស័ព្ទអាជីវកម្ម',
+      businessPhonePlaceholder: 'ឧ. +855 12 345 678',
+      defaultLocationLabel: 'រាជធានី/ខេត្តលំនាំដើម',
+      noDefaultLocation: 'គ្មានខេត្តលំនាំដើម',
+      preferencesSectionTitle: 'ភាសា និងការប្តូរប្រាក់',
+      preferencesSectionSubtitle: 'កំណត់ភាសា រូបិយប័ណ្ណលក់លំនាំដើម និងអត្រាប្តូរប្រាក់ $ ទៅ ៛។',
+      languageLabel: 'ភាសាកម្មវិធី',
+      currencyLabel: 'រូបិយប័ណ្ណលក់លំនាំដើម',
+      exchangeRateLabel: 'អត្រាប្តូរប្រាក់ ($1 = ៛)',
+      saveButton: 'រក្សាទុកការកំណត់',
+      savingButton: 'កំពុងរក្សាទុក...',
+      savedMessage: 'បានរក្សាទុក និងធ្វើសមកាលកម្មការកំណត់គណនីរួចរាល់។',
+      resetDefaultsButton: 'កំណត់ឡើងវិញ',
+      genericSaveError: 'មិនអាចរក្សាទុកការកំណត់គណនីបានទេ។ សូមព្យាយាមម្តងទៀត។',
+      summaryCardTitle: 'សង្ខេបគណនី',
+      summaryContactsLabel: 'ទំនាក់ទំនងសរុប',
+      summarySalesLabel: 'កំណត់ត្រាលក់សរុប',
     },
   },
 };
