@@ -257,7 +257,7 @@
       "schema": {
         "$ref": "#/entities/Contact"
       },
-      "description": "Private user-owned contact directory records isolated by ownerId."
+      "description": "Publicly readable contact directory records (bounded list queries); create, update, and delete remain strictly restricted to the verified ownerId."
     },
     "/sales/{saleId}": {
       "schema": {

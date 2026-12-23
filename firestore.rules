@@ -200,14 +200,13 @@ service cloud.firestore {
     }
 
     match /contacts/{contactId} {
-      // PII Isolation: strictly owner-only reads
-      allow get: if isSignedIn()
-        && isValidId(contactId)
-        && existing().ownerId == request.auth.uid;
+      // Public Directory Read: everyone can view contacts without logging in
+      allow get: if isValidId(contactId);
 
-      // Secure List Query Enforcer: forces ownerId == request.auth.uid
-      allow list: if isSignedIn()
-        && existing().ownerId == request.auth.uid;
+      // Bounded List Query: everyone can list directory contacts up to 100 per query
+      allow list: if request.query.limit != null
+        && request.query.limit >= 1
+        && request.query.limit <= 100;
 
       // Verified Creation with Temporal Integrity
       allow create: if isVerifiedUser()

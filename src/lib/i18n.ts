@@ -368,7 +368,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       eyebrow: 'Personal Contact & Location Ledger',
       heroTitle: 'Organize every contact, phone number, location, and category in one place.',
       heroDescription:
-        'Sign in with Google to create your private contact directory. Add entries with structured phone numbers, map-linked locations, items, and product sales analytics with instant search and Excel export.',
+        'Browse the Contact Directory without signing in. Sign in with Google to add or edit contacts, record product sales, and sync your account settings.',
       continueGoogle: 'Continue with Google',
       connectingGoogle: 'Connecting to Google...',
       schemaTitle: 'Structured Record Fields',
@@ -764,7 +764,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       eyebrow: 'សៀវភៅកត់ត្រាទំនាក់ទំនង និងទីតាំងផ្ទាល់ខ្លួន',
       heroTitle: 'រៀបចំឈ្មោះទំនាក់ទំនង លេខទូរស័ព្ទ ទីតាំង និងប្រភេទនៅកន្លែងតែមួយ។',
       heroDescription:
-        'ចូលប្រើដោយគណនី Google ដើម្បីបង្កើតបញ្ជីទំនាក់ទំនង និងតាមដានការលក់ផលិតផលរបស់អ្នក។ បញ្ចូលលេខទូរស័ព្ទ ជ្រើសរើសទីតាំង មុខទំនិញ ព្រមទាំងនាំចេញជា Excel។',
+        'មើលបញ្ជីទំនាក់ទំនងបានដោយមិនចាំបាច់ចូលគណនី។ ចូលប្រើដោយគណនី Google ដើម្បីបន្ថែម ឬកែប្រែទំនាក់ទំនង កត់ត្រាការលក់ផលិតផល និងរក្សាទុកការកំណត់គណនីរបស់អ្នក។',
       continueGoogle: 'បន្តជាមួយ Google',
       connectingGoogle: 'កំពុងភ្ជាប់ទៅ Google...',
       schemaTitle: 'ព័ត៌មានស្នូលនៃកំណត់ត្រា',

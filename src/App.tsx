@@ -86,11 +86,11 @@ function getInitialLanguage(): Language {
 }
 
 function getPageFromHash(): ActivePage {
-  if (typeof window === 'undefined') return 'add';
-  if (window.location.hash === '#/directory') return 'directory';
+  if (typeof window === 'undefined') return 'directory';
+  if (window.location.hash === '#/add') return 'add';
   if (window.location.hash === '#/dashboard') return 'dashboard';
   if (window.location.hash === '#/settings') return 'settings';
-  return 'add';
+  return 'directory';
 }
 
 function timestampToMs(value: unknown): number {
@@ -174,14 +174,9 @@ export default function App() {
       setUser(nextUser);
       setAuthReady(true);
       if (!nextUser) {
-        setContacts([]);
         setSales([]);
         setUserSettings(null);
         setEditingContact(null);
-        setSelectedCategory('All');
-        setSelectedLocation('All');
-        setSelectedItem('All');
-        setSelectedStatus('All');
       }
     });
     return unsubscribe;
@@ -189,13 +184,12 @@ export default function App() {
 
   const uid = user?.uid;
   useEffect(() => {
-    if (!authReady || !uid) return;
+    if (!authReady) return;
 
     setLoadingContacts(true);
     const path = 'contacts';
     const contactsQuery = query(
       collection(db, path),
-      where('ownerId', '==', uid),
       limit(100)
     );
 
@@ -238,7 +232,7 @@ export default function App() {
     );
 
     return unsubscribe;
-  }, [authReady, uid]);
+  }, [authReady]);
 
   useEffect(() => {
     if (!authReady || !uid) return;
@@ -483,7 +477,7 @@ export default function App() {
     contact: ContactRecord,
     patch: QuickContactPatch
   ) => {
-    if (!user) return;
+    if (!user || contact.ownerId !== user.uid) return;
     const docPath = `contacts/${contact.id}`;
     try {
       await updateDoc(doc(db, 'contacts', contact.id), {
@@ -650,10 +644,10 @@ export default function App() {
       <header className="bg-white border-b border-slate-200 dark:bg-slate-900 dark:border-slate-800">
         <div className="max-w-[1320px] mx-auto px-3.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-4 sm:gap-8">
           <a
-            href="#/add"
+            href="#/directory"
             onClick={(e) => {
               e.preventDefault();
-              navigateTo('add');
+              navigateTo('directory');
             }}
             className="text-lg font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0"
           >
@@ -668,33 +662,37 @@ export default function App() {
               type="button"
               onClick={handleFocusDirectory}
               className={`hover:text-slate-900 dark:hover:text-white hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 ${
-                user && activePage === 'directory' ? 'text-slate-900 dark:text-white underline' : ''
+                activePage === 'directory' ? 'text-slate-900 dark:text-white underline' : ''
               }`}
             >
               {t.nav.directory}
             </button>
-            <button
-              type="button"
-              onClick={handleFocusAdd}
-              className={`hover:text-slate-900 dark:hover:text-white hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 ${
-                user && activePage === 'add' ? 'text-slate-900 dark:text-white underline' : ''
-              }`}
-            >
-              {t.nav.addContact}
-            </button>
-            <button
-              type="button"
-              onClick={() => navigateTo('dashboard')}
-              className={`hover:text-slate-900 dark:hover:text-white hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 ${
-                user && activePage === 'dashboard' ? 'text-slate-900 dark:text-white underline' : ''
-              }`}
-            >
-              {t.nav.dashboard}
-            </button>
+            {user && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleFocusAdd}
+                  className={`hover:text-slate-900 dark:hover:text-white hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 ${
+                    activePage === 'add' ? 'text-slate-900 dark:text-white underline' : ''
+                  }`}
+                >
+                  {t.nav.addContact}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigateTo('dashboard')}
+                  className={`hover:text-slate-900 dark:hover:text-white hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 ${
+                    activePage === 'dashboard' ? 'text-slate-900 dark:text-white underline' : ''
+                  }`}
+                >
+                  {t.nav.dashboard}
+                </button>
+              </>
+            )}
             <button
               type="button"
               onClick={handleExportExcel}
-              disabled={!user || contacts.length === 0}
+              disabled={contacts.length === 0}
               className="hover:text-slate-900 dark:hover:text-white hover:underline underline-offset-4 disabled:opacity-40 disabled:no-underline transition-colors whitespace-nowrap shrink-0"
             >
               {t.nav.exportExcel}
@@ -716,29 +714,29 @@ export default function App() {
                 <Moon className="w-4 h-4" aria-hidden="true" />
               )}
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedStatus(due14DaysCount > 0 ? 'alert_14d' : 'All');
+                navigateTo('directory');
+              }}
+              aria-label={t.nav.alertsAria(due14DaysCount)}
+              title={t.nav.alertsAria(due14DaysCount)}
+              className={`relative inline-flex items-center justify-center w-9 h-9 rounded-lg border transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${
+                due14DaysCount > 0
+                  ? 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800 dark:hover:bg-amber-900/60'
+                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-700 dark:hover:text-white'
+              }`}
+            >
+              <Bell className="w-4 h-4" aria-hidden="true" />
+              {due14DaysCount > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold font-mono tabular-nums inline-flex items-center justify-center">
+                  {due14DaysCount}
+                </span>
+              )}
+            </button>
             {user ? (
               <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedStatus(due14DaysCount > 0 ? 'alert_14d' : 'All');
-                    navigateTo('directory');
-                  }}
-                  aria-label={t.nav.alertsAria(due14DaysCount)}
-                  title={t.nav.alertsAria(due14DaysCount)}
-                  className={`relative inline-flex items-center justify-center w-9 h-9 rounded-lg border transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${
-                    due14DaysCount > 0
-                      ? 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800 dark:hover:bg-amber-900/60'
-                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-700 dark:hover:text-white'
-                  }`}
-                >
-                  <Bell className="w-4 h-4" aria-hidden="true" />
-                  {due14DaysCount > 0 && (
-                    <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold font-mono tabular-nums inline-flex items-center justify-center">
-                      {due14DaysCount}
-                    </span>
-                  )}
-                </button>
                 <button
                   type="button"
                   onClick={() => navigateTo('settings')}
@@ -782,70 +780,74 @@ export default function App() {
       <main id="top" className="flex-1 max-w-[1320px] w-full mx-auto px-3.5 sm:px-6 py-4 sm:py-6 space-y-5 sm:space-y-6">
         {/* Workspace Toolbar: Page Switcher + Language Switcher */}
         <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 sm:gap-4">
-          {user ? (
-            <div
-              role="tablist"
-              aria-label="Workspace pages"
-              className="grid grid-cols-2 sm:inline-flex sm:flex-wrap items-center gap-1 p-1 bg-white border border-slate-200 dark:bg-slate-900 dark:border-slate-800 rounded-lg w-full sm:w-auto"
+          <div
+            role="tablist"
+            aria-label="Workspace pages"
+            className={`items-center gap-1 p-1 bg-white border border-slate-200 dark:bg-slate-900 dark:border-slate-800 rounded-lg ${
+              user
+                ? 'grid grid-cols-2 sm:inline-flex sm:flex-wrap w-full sm:w-auto'
+                : 'inline-flex w-fit'
+            }`}
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activePage === 'directory'}
+              onClick={() => navigateTo('directory')}
+              className={`px-2 sm:px-3.5 py-2 sm:py-1.5 text-xs font-medium rounded-md transition-colors text-center truncate sm:whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
+                activePage === 'directory'
+                  ? 'bg-blue-700 text-white dark:bg-blue-600'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800'
+              }`}
             >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activePage === 'add'}
-                onClick={() => navigateTo('add')}
-                className={`px-2 sm:px-3.5 py-2 sm:py-1.5 text-xs font-medium rounded-md transition-colors text-center truncate sm:whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
-                  activePage === 'add'
-                    ? 'bg-blue-700 text-white dark:bg-blue-600'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800'
-                }`}
-              >
-                {t.pages.addTab}
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activePage === 'directory'}
-                onClick={() => navigateTo('directory')}
-                className={`px-2 sm:px-3.5 py-2 sm:py-1.5 text-xs font-medium rounded-md transition-colors text-center truncate sm:whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
-                  activePage === 'directory'
-                    ? 'bg-blue-700 text-white dark:bg-blue-600'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800'
-                }`}
-              >
-                {t.pages.directoryTab}{' '}
-                <span className="font-mono tabular-nums ml-0.5 sm:ml-1">({contacts.length})</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activePage === 'dashboard'}
-                onClick={() => navigateTo('dashboard')}
-                className={`px-2 sm:px-3.5 py-2 sm:py-1.5 text-xs font-medium rounded-md transition-colors text-center truncate sm:whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
-                  activePage === 'dashboard'
-                    ? 'bg-blue-700 text-white dark:bg-blue-600'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800'
-                }`}
-              >
-                {t.pages.dashboardTab}{' '}
-                <span className="font-mono tabular-nums ml-0.5 sm:ml-1">({sales.length})</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activePage === 'settings'}
-                onClick={() => navigateTo('settings')}
-                className={`px-2 sm:px-3.5 py-2 sm:py-1.5 text-xs font-medium rounded-md transition-colors text-center truncate sm:whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
-                  activePage === 'settings'
-                    ? 'bg-blue-700 text-white dark:bg-blue-600'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800'
-                }`}
-              >
-                {t.pages.settingsTab}
-              </button>
-            </div>
-          ) : (
-            <div className="hidden sm:block" />
-          )}
+              {t.pages.directoryTab}{' '}
+              <span className="font-mono tabular-nums ml-0.5 sm:ml-1">({contacts.length})</span>
+            </button>
+            {user && (
+              <>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activePage === 'add'}
+                  onClick={() => navigateTo('add')}
+                  className={`px-2 sm:px-3.5 py-2 sm:py-1.5 text-xs font-medium rounded-md transition-colors text-center truncate sm:whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
+                    activePage === 'add'
+                      ? 'bg-blue-700 text-white dark:bg-blue-600'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800'
+                  }`}
+                >
+                  {t.pages.addTab}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activePage === 'dashboard'}
+                  onClick={() => navigateTo('dashboard')}
+                  className={`px-2 sm:px-3.5 py-2 sm:py-1.5 text-xs font-medium rounded-md transition-colors text-center truncate sm:whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
+                    activePage === 'dashboard'
+                      ? 'bg-blue-700 text-white dark:bg-blue-600'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800'
+                  }`}
+                >
+                  {t.pages.dashboardTab}{' '}
+                  <span className="font-mono tabular-nums ml-0.5 sm:ml-1">({sales.length})</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activePage === 'settings'}
+                  onClick={() => navigateTo('settings')}
+                  className={`px-2 sm:px-3.5 py-2 sm:py-1.5 text-xs font-medium rounded-md transition-colors text-center truncate sm:whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${
+                    activePage === 'settings'
+                      ? 'bg-blue-700 text-white dark:bg-blue-600'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800'
+                  }`}
+                >
+                  {t.pages.settingsTab}
+                </button>
+              </>
+            )}
+          </div>
 
           <div
             role="group"
@@ -885,7 +887,30 @@ export default function App() {
           </div>
         </div>
 
-        {!authReady ? (
+        {activePage === 'directory' ? (
+          /* Publicly Viewable Contact Directory Page (no login required to view) */
+          <ContactDirectory
+            t={t}
+            lang={lang}
+            contacts={contacts}
+            loading={!authReady || loadingContacts}
+            currentUserId={user?.uid ?? null}
+            selectedCategory={selectedCategory}
+            onSelectCategory={setSelectedCategory}
+            selectedLocation={selectedLocation}
+            onSelectLocation={setSelectedLocation}
+            selectedItem={selectedItem}
+            onSelectItem={setSelectedItem}
+            selectedStatus={selectedStatus}
+            onSelectStatus={setSelectedStatus}
+            onQuickUpdateContact={handleQuickUpdateContact}
+            onEdit={handleEditContact}
+            onDelete={handleDeleteContact}
+            onFocusAdd={handleFocusAdd}
+            onExportExcel={handleExportExcel}
+            searchInputRef={searchInputRef}
+          />
+        ) : !authReady ? (
           <div className="bg-white border border-slate-200 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-10 text-center">
             <p className="text-sm text-slate-500 dark:text-slate-400">{t.auth.initializing}</p>
           </div>
@@ -906,14 +931,23 @@ export default function App() {
               </div>
 
               <div className="mt-8 pt-6 border-t border-slate-100 dark:border-slate-800 space-y-3">
-                <button
-                  type="button"
-                  onClick={handleSignIn}
-                  disabled={isSigningIn}
-                  className="inline-flex items-center justify-center gap-2.5 px-6 py-3 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
-                >
-                  {isSigningIn ? t.auth.connectingGoogle : t.auth.continueGoogle}
-                </button>
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={handleSignIn}
+                    disabled={isSigningIn}
+                    className="inline-flex items-center justify-center gap-2.5 px-6 py-3 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                  >
+                    {isSigningIn ? t.auth.connectingGoogle : t.auth.continueGoogle}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigateTo('directory')}
+                    className="inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 dark:text-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                  >
+                    {t.pages.backToDirectory}
+                  </button>
+                </div>
                 {authError && (
                   <p role="alert" className="text-xs text-red-700 dark:text-red-400">
                     {authError}
@@ -1111,28 +1145,6 @@ export default function App() {
               </div>
             </aside>
           </div>
-        ) : activePage === 'directory' ? (
-          /* Page 2: Dedicated Full-Width Contact Directory Page */
-          <ContactDirectory
-            t={t}
-            lang={lang}
-            contacts={contacts}
-            loading={loadingContacts}
-            selectedCategory={selectedCategory}
-            onSelectCategory={setSelectedCategory}
-            selectedLocation={selectedLocation}
-            onSelectLocation={setSelectedLocation}
-            selectedItem={selectedItem}
-            onSelectItem={setSelectedItem}
-            selectedStatus={selectedStatus}
-            onSelectStatus={setSelectedStatus}
-            onQuickUpdateContact={handleQuickUpdateContact}
-            onEdit={handleEditContact}
-            onDelete={handleDeleteContact}
-            onFocusAdd={handleFocusAdd}
-            onExportExcel={handleExportExcel}
-            searchInputRef={searchInputRef}
-          />
         ) : activePage === 'dashboard' ? (
           /* Page 3: Total Product Sales Dashboard */
           <SalesDashboard

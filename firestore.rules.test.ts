@@ -1,5 +1,5 @@
 /**
- * Payload-First Security TDD Specification for /contacts/{contactId}
+ * Payload-First Security TDD Specification for /contacts/{contactId}, /sales/{saleId}, and /userSettings/{userId}
  * Verifies that all "Dirty Dozen" adversarial payloads are rejected by firestore.rules.
  */
 
@@ -9,6 +9,7 @@ export interface SecurityTestCase {
   operation: 'get' | 'list' | 'create' | 'update' | 'delete';
   path: string;
   auth: { uid: string; email_verified: boolean } | null;
+  queryLimit?: number;
   payload?: Record<string, unknown>;
   existingOwnerId?: string;
   expected: 'PERMISSION_DENIED';
@@ -17,29 +18,41 @@ export interface SecurityTestCase {
 export const DIRTY_DOZEN_TESTS: SecurityTestCase[] = [
   {
     id: 1,
-    name: 'Unauthenticated Read',
+    name: 'Unauthenticated Private Sale Read',
     operation: 'get',
-    path: '/contacts/c1',
+    path: '/sales/s1',
     auth: null,
     existingOwnerId: 'victim_uid',
     expected: 'PERMISSION_DENIED',
   },
   {
     id: 2,
-    name: 'Cross-User PII Read',
-    operation: 'get',
-    path: '/contacts/c1',
-    auth: { uid: 'attacker_uid', email_verified: true },
-    existingOwnerId: 'victim_uid',
+    name: 'Unbounded Directory List Scraping',
+    operation: 'list',
+    path: '/contacts',
+    auth: null,
+    queryLimit: 500,
     expected: 'PERMISSION_DENIED',
   },
   {
     id: 3,
-    name: 'Unfiltered List Scraping',
-    operation: 'list',
-    path: '/contacts',
-    auth: { uid: 'attacker_uid', email_verified: true },
-    existingOwnerId: 'victim_uid',
+    name: 'Unauthenticated Contact Create',
+    operation: 'create',
+    path: '/contacts/c1',
+    auth: null,
+    payload: {
+      name: 'Alice',
+      phoneNumber: '+855 12 345 678',
+      hasTelegram: true,
+      location: 'Phnom Penh',
+      category: 'Client',
+      item: 'Sugar',
+      notes: '',
+      status: 'new',
+      readyForFollowUp: false,
+      lastContactedDate: '2026-12-23',
+      ownerId: 'attacker_uid',
+    },
     expected: 'PERMISSION_DENIED',
   },
   {
@@ -51,9 +64,14 @@ export const DIRTY_DOZEN_TESTS: SecurityTestCase[] = [
     payload: {
       name: 'Alice',
       phoneNumber: '+1 555-0100',
+      hasTelegram: false,
       location: 'Seattle, WA',
-      category: 'Personal',
+      category: 'Client',
+      item: '',
       notes: '',
+      status: 'new',
+      readyForFollowUp: false,
+      lastContactedDate: '2026-12-23',
       ownerId: 'user_1',
     },
     expected: 'PERMISSION_DENIED',
@@ -67,9 +85,14 @@ export const DIRTY_DOZEN_TESTS: SecurityTestCase[] = [
     payload: {
       name: 'Alice',
       phoneNumber: '+1 555-0100',
+      hasTelegram: false,
       location: 'Seattle, WA',
-      category: 'Personal',
+      category: 'Client',
+      item: '',
       notes: '',
+      status: 'new',
+      readyForFollowUp: false,
+      lastContactedDate: '2026-12-23',
       ownerId: 'victim_uid',
     },
     expected: 'PERMISSION_DENIED',
@@ -83,9 +106,14 @@ export const DIRTY_DOZEN_TESTS: SecurityTestCase[] = [
     payload: {
       name: 'Alice',
       phoneNumber: '+1 555-0100',
+      hasTelegram: false,
       location: 'Seattle, WA',
-      category: 'Personal',
+      category: 'Client',
+      item: '',
       notes: '',
+      status: 'new',
+      readyForFollowUp: false,
+      lastContactedDate: '2026-12-23',
       ownerId: 'user_1',
       isAdmin: true,
     },
@@ -100,9 +128,14 @@ export const DIRTY_DOZEN_TESTS: SecurityTestCase[] = [
     payload: {
       name: 'Alice',
       phoneNumber: '<script>alert(1)</script>',
+      hasTelegram: false,
       location: 'Seattle, WA',
-      category: 'Personal',
+      category: 'Client',
+      item: '',
       notes: '',
+      status: 'new',
+      readyForFollowUp: false,
+      lastContactedDate: '2026-12-23',
       ownerId: 'user_1',
     },
     expected: 'PERMISSION_DENIED',
@@ -116,9 +149,14 @@ export const DIRTY_DOZEN_TESTS: SecurityTestCase[] = [
     payload: {
       name: 'Alice',
       phoneNumber: '+1 555-0100',
+      hasTelegram: false,
       location: 'A'.repeat(200),
-      category: 'Personal',
+      category: 'Client',
+      item: '',
       notes: '',
+      status: 'new',
+      readyForFollowUp: false,
+      lastContactedDate: '2026-12-23',
       ownerId: 'user_1',
     },
     expected: 'PERMISSION_DENIED',
@@ -132,9 +170,14 @@ export const DIRTY_DOZEN_TESTS: SecurityTestCase[] = [
     payload: {
       name: 'Alice',
       phoneNumber: '+1 555-0100',
+      hasTelegram: false,
       location: 'Seattle, WA',
-      category: 'Personal',
+      category: 'Client',
+      item: '',
       notes: '',
+      status: 'new',
+      readyForFollowUp: false,
+      lastContactedDate: '2026-12-23',
       ownerId: 'user_1',
       createdAt: '2020-01-01T00:00:00Z',
       updatedAt: '2020-01-01T00:00:00Z',
@@ -155,13 +198,13 @@ export const DIRTY_DOZEN_TESTS: SecurityTestCase[] = [
   },
   {
     id: 11,
-    name: 'Immutable CreatedAt Tamper on Update',
+    name: 'Cross-User Contact Update',
     operation: 'update',
     path: '/contacts/c1',
-    auth: { uid: 'user_1', email_verified: true },
-    existingOwnerId: 'user_1',
+    auth: { uid: 'attacker_uid', email_verified: true },
+    existingOwnerId: 'victim_uid',
     payload: {
-      createdAt: '2021-01-01T00:00:00Z',
+      name: 'Hacked',
     },
     expected: 'PERMISSION_DENIED',
   },
